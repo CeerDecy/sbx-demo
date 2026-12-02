@@ -26,6 +26,12 @@ sbx (CLI) ──unix socket──▶ sbxd ──▶ runsc (gVisor, --network=san
 
 整个网络面只有三条路径，其余功能都是在它们之上叠加的。
 
+| # | 流量 | 场景 | 关键路径 | 文档 |
+| --- | --- | --- | --- | --- |
+| 1 | 出网 + 回包 | 沙箱访问公网服务 | veth ingress SNAT → 出口网卡；`from_world` 查会话还原 | [ebpf-datapath.zh-CN.md](docs/ebpf-datapath.zh-CN.md) · [network-architecture.md](docs/network-architecture.md) |
+| 2 | 出网 + 透明代理 | 沙箱调用外部 API，把占位符换成 Secret | veth ingress 改源地址/端口 + mark → `:8443` 透明监听 → peek SNI → 注入 → 回程改端口 | [egress-secret-flow.zh-CN.html](docs/egress-secret-flow.zh-CN.html) · [egress-secret-design.zh-CN.md](docs/egress-secret-design.zh-CN.md) · [egress-secret-proxy.zh-CN.md](docs/egress-secret-proxy.zh-CN.md) |
+| 3 | 入网 + 回包 | 沙箱对外提供 HTTP 端口 | `sbx0` egress 查 `IP_TO_IFINDEX` → veth；回程 `to_host` 查 `IFINDEX_TO_META` | [host-ingress.zh-CN.md](docs/host-ingress.zh-CN.md) · [reverseproxy.zh-CN.md](docs/reverseproxy.zh-CN.md) |
+
 ### 1. 沙箱出网及回包：访问公网服务
 
 沙箱以为自己直连公网，源地址被 SNAT 成宿主出口地址，回包按会话表还原。
