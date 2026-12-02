@@ -56,7 +56,7 @@ sbx (CLI) ──unix socket──▶ sbxd ──▶ runsc (gVisor, --network=san
 - 这条路径上没有任何 iptables/nftables。
 
 设计细节：[docs/ebpf-datapath.zh-CN.md](docs/ebpf-datapath.zh-CN.md)（英文版
-[docs/ebpf-datapath.md](docs/ebpf-datapath.md)），载体与地址规划：
+[docs/ebpf-datapath.md](docs/ebpf-datapath.zh-CN.md)），载体与地址规划：
 [docs/network-architecture.zh-CN.md](docs/network-architecture.zh-CN.md)。
 
 ### 2. 沙箱出网 + 透明代理：替换 Secret

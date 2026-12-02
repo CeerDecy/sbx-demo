@@ -3,7 +3,7 @@
 [English](network-architecture.md) | [中文](network-architecture.zh-CN.md)
 
 > 记录 **当前代码实际做到的事**（sbxd 模块化之后，2026-11-25）。
-> 转发面（eBPF）的设计与实现见 [ebpf-datapath.zh-CN.md](ebpf-datapath.zh-CN.md)（英文版 [ebpf-datapath.md](ebpf-datapath.md)），§7 指向那里。
+> 转发面（eBPF）的设计与实现见 [ebpf-datapath.zh-CN.md](ebpf-datapath.zh-CN.md)（英文版 [ebpf-datapath.md](ebpf-datapath.zh-CN.md)），§7 指向那里。
 
 ## 1. 一句话
 
