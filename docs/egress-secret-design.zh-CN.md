@@ -1,5 +1,7 @@
 # 出网 Secret 设计：流量怎么走，值怎么换
 
+[English](egress-secret-design.md) | [中文](egress-secret-design.zh-CN.md)
+
 沙箱里的程序要调用外部 API，就得拿密钥。把真密钥放进沙箱，等于交给沙箱里的每一个进程：一份日志、一次报错、一次 `cat /proc/<pid>/environ` 都能拿走它。
 
 这套设计让沙箱里只出现占位符 `<proxy-secret-<name>>`，请求离开沙箱后由宿主机上的代理换成正本。真值不进沙箱的磁盘、环境变量和进程内存，只存在于宿主机的 `/var/lib/sbxd/secrets.json`（`0600`）。

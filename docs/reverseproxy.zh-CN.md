@@ -1,5 +1,7 @@
 # 反向代理：用域名访问沙箱里的服务
 
+[English](reverseproxy.md) | [中文](reverseproxy.zh-CN.md)
+
 本文描述 `sbxd` 内置的 HTTP 反向代理：它监听一个端口，按请求里的域名找出目标沙箱和端口，把请求转发进去。
 
 代理到沙箱这一段走的是宿主机访问沙箱的数据路径，地址分配、eBPF 改写和隔离边界见 [host-ingress.zh-CN.md](host-ingress.zh-CN.md)。本文只讲代理本身。

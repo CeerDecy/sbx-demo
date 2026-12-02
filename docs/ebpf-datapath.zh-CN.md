@@ -1,5 +1,7 @@
 # eBPF 数据面：gVisor 沙箱的网络转发实现
 
+[English](ebpf-datapath.md) | [中文](ebpf-datapath.zh-CN.md)
+
 本文描述 `sbxd` 如何用 eBPF 在沙箱和外部网络之间转发报文，内容包括拓扑、程序与挂载点、map 结构与布局、两个方向的地址改写、会话生命周期，以及尚未实现的边界。
 
 ## 1. 拓扑

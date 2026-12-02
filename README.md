@@ -1,166 +1,185 @@
 # sbx-demo
 
-用 Rust 写的 gVisor 沙箱管理器：一个常驻 daemon (`sbxd`) 管理 `runsc` 沙箱的生命周期，
-一个 CLI (`sbx`) 与之通信，网络转发由自研的 TC eBPF 程序完成。
+A gVisor sandbox manager written in Rust: a long-running daemon (`sbxd`) manages the
+lifecycle of `runsc` sandboxes, a CLI (`sbx`) talks to it, and packet forwarding is done
+by a hand-written TC eBPF datapath.
+
+[English](README.md) | [中文](README.zh-CN.md)
 
 ```
 sbx (CLI) ──unix socket──▶ sbxd ──▶ runsc (gVisor, --network=sandbox)
                              │
-                             └──▶ sbxd-ebpf: TC 分类器，SNAT / DNAT / 会话表 / ARP 应答
+                             └──▶ sbxd-ebpf: TC classifiers, SNAT / DNAT / session tables / ARP replies
 ```
 
-> 网络面的设计主要参考了 **CubeSandbox** 的 eBPF 网络实现：veth/TAP 承载、按 ifindex
-> 而不是按 IP 区分沙箱、宿主侧地址写在网卡名里、地址改写与重定向全部在 TC 分类器里完成、
-> 宿主上不落 iptables 规则。**Secret 透明代理与反向代理是本项目在这条数据面上叠加的。**
+> The network plane mainly follows **CubeSandbox**'s eBPF network design: veth/TAP
+> carriers, telling sandboxes apart by ifindex rather than by IP, host-side addresses
+> encoded in interface names, all rewriting and redirection done in TC classifiers, and no
+> iptables rules on the host. **The secret transparent proxy and the reverse proxy are
+> layers this project adds on top of that datapath.**
 
-## 组成
+## Crates
 
-| Crate | 说明 |
+| Crate | Description |
 | --- | --- |
-| `sbxd` | daemon：沙箱创建/删除、netns 与 veth 配置、bundle 生成、eBPF 加载、会话过期、Secret 透明代理、反向代理 |
-| `sbx-cli` | `sbx` 命令行客户端 |
-| `sbx-proto` | CLI 与 daemon 之间的请求/响应类型 |
-| `sbxd-ebpf` | eBPF 数据面（独立 workspace，只编译到 `bpfel-unknown-none`） |
+| `sbxd` | daemon: sandbox create/delete, netns and veth setup, bundle generation, eBPF loading, session expiry, secret transparent proxy, reverse proxy |
+| `sbx-cli` | the `sbx` command-line client |
+| `sbx-proto` | request/response types between CLI and daemon |
+| `sbxd-ebpf` | the eBPF datapath (separate workspace, built only for `bpfel-unknown-none`) |
 
-## 三条流量
+## Three flows
 
-整个网络面只有三条路径，其余功能都是在它们之上叠加的。
+The whole network plane is three paths; every other feature is layered on them.
 
-| # | 流量 | 场景 | 关键路径 | 文档 |
+| # | Flow | Scenario | Key path | Docs |
 | --- | --- | --- | --- | --- |
-| 1 | 出网 + 回包 | 沙箱访问公网服务 | veth ingress SNAT → 出口网卡；`from_world` 查会话还原 | [ebpf-datapath.zh-CN.md](docs/ebpf-datapath.zh-CN.md) · [network-architecture.md](docs/network-architecture.md) |
-| 2 | 出网 + 透明代理 | 沙箱调用外部 API，把占位符换成 Secret | veth ingress 改源地址/端口 + mark → `:8443` 透明监听 → peek SNI → 注入 → 回程改端口 | [egress-secret-flow.zh-CN.html](docs/egress-secret-flow.zh-CN.html) · [egress-secret-design.zh-CN.md](docs/egress-secret-design.zh-CN.md) · [egress-secret-proxy.zh-CN.md](docs/egress-secret-proxy.zh-CN.md) |
-| 3 | 入网 + 回包 | 沙箱对外提供 HTTP 端口 | `sbx0` egress 查 `IP_TO_IFINDEX` → veth；回程 `to_host` 查 `IFINDEX_TO_META` | [host-ingress.zh-CN.md](docs/host-ingress.zh-CN.md) · [reverseproxy.zh-CN.md](docs/reverseproxy.zh-CN.md) |
+| 1 | egress + reply | a sandbox reaches a public service | veth ingress SNAT → egress interface; `from_world` looks up the session and restores | [ebpf-datapath.md](docs/ebpf-datapath.md) · [network-architecture.md](docs/network-architecture.md) |
+| 2 | egress + transparent proxy | a sandbox calls an external API, placeholders swapped for secrets | veth ingress rewrites source/port + mark → transparent listener `:8443` → peek SNI → injection → reply port rewritten | [egress-secret-flow.html](docs/egress-secret-flow.html) · [egress-secret-design.md](docs/egress-secret-design.md) · [egress-secret-proxy.md](docs/egress-secret-proxy.md) |
+| 3 | ingress + reply | a sandbox exposes an HTTP port to the outside | `sbx0` egress looks up `IP_TO_IFINDEX` → veth; reply `to_host` looks up `IFINDEX_TO_META` | [host-ingress.md](docs/host-ingress.md) · [reverseproxy.md](docs/reverseproxy.md) |
 
-### 1. 沙箱出网及回包：访问公网服务
+### 1. Sandbox egress and reply: reaching public services
 
-沙箱以为自己直连公网，源地址被 SNAT 成宿主出口地址，回包按会话表还原。
+The sandbox believes it is connected directly; its source address is SNATed to the host's
+egress address, and replies are restored from the session table.
 
 ```text
-沙箱 eth0 169.254.0.21 ──veth──▶ TC ingress: sbxd_from_sandbox
-                                  SNAT → 宿主出口地址 + 一个端口
-                                  记 EGRESS_SESSION
-                                  bpf_redirect(出口网卡)
+sandbox eth0 169.254.0.21 ──veth──▶ TC ingress: sbxd_from_sandbox
+                                    SNAT → host egress address + a port
+                                    record EGRESS_SESSION
+                                    bpf_redirect(egress interface)
                                         │
                                         ▼
-                                  公网服务 (1.1.1.1:443 …)
+                                  public service (1.1.1.1:443 …)
 
-宿主出口网卡 ◀── from_world 回包：查 INGRESS_SESSION
-                 还原目的地址/端口 → bpf_redirect(veth)
+host egress interface ◀── from_world reply: look up INGRESS_SESSION
+                           restore destination address/port → bpf_redirect(veth)
 ```
 
-- 所有沙箱共用 `169.254.0.21/32` 与同一个 MAC，靠 veth 索引区分；
-- 会话带 TCP/UDP/ICMP 状态，用户态每 5 秒按状态期限清理两侧；
-- 这条路径上没有任何 iptables/nftables。
+- All sandboxes share `169.254.0.21/32` and one MAC; they are told apart by veth index.
+- Sessions carry TCP/UDP/ICMP state; a userspace thread clears both sides every 5 seconds
+  according to each state's lifetime.
+- There is not a single iptables/nftables rule on this path.
 
-设计细节：[docs/ebpf-datapath.zh-CN.md](docs/ebpf-datapath.zh-CN.md)（英文版
-[docs/ebpf-datapath.md](docs/ebpf-datapath.md)），载体与地址规划：
-[docs/network-architecture.md](docs/network-architecture.md)。
+Design details: [docs/ebpf-datapath.md](docs/ebpf-datapath.md), carriers and address plan:
+[docs/network-architecture.md](docs/network-architecture.md).
 
-### 2. 沙箱出网 + 透明代理：替换 Secret
+### 2. Sandbox egress + transparent proxy: swapping secrets
 
-沙箱里只写占位符 `<proxy-secret-<name>>`，真值留在宿主机，请求离开宿主机前被换掉。
+The sandbox only ever writes the placeholder `<proxy-secret-<name>>`; the real value stays
+on the host and is swapped in before the request leaves it.
 
 ```text
-沙箱 curl https://api.openai.com
+sandbox curl https://api.openai.com
    │  169.254.0.21:52344 → 104.18.34.5:443
    ▼
-TC ingress: 源 → 10.88.0.3（哪个沙箱），目的端口 443 → 8443
-            skb->mark = 0x53005801，redirect 回宿主栈
+TC ingress: source → 10.88.0.3 (which sandbox), destination port 443 → 8443
+            skb->mark = 0x53005801, redirect back to the host stack
    ▼
 ip rule ─ fwmark → table 100 ─ local 0.0.0.0/0 dev lo
    ▼
-透明监听 0.0.0.0:8443（IP_TRANSPARENT）
-   ├─ peek ClientHello 拿 SNI
-   ├─ 无规则 ──▶ splice 透传，TLS 端到端不碰
-   └─ 有规则 ──▶ TLS 终止（sbxd CA 现签叶子）
-                 Host == SNI → 替换 header 值 → 按 SNI 连上游
+transparent listener 0.0.0.0:8443 (IP_TRANSPARENT)
+   ├─ peek ClientHello for the SNI
+   ├─ no rule ──▶ splice through, TLS untouched end to end
+   └─ rule exists ──▶ terminate TLS (leaf signed by the sbxd CA)
+                       Host == SNI → substitute header values → connect upstream by SNI
    ▼
-回程：sbxd_from_host 保留源 IP，源端口 8443 → 443，destination → 169.254.0.21
+reply: sbxd_from_host keeps the source IP, source port 8443 → 443, destination → 169.254.0.21
 ```
 
-- 目的 IP 全程不改，所以不需要 conntrack，也不需要 `SO_ORIGINAL_DST`；
-- 三道闸：`Host == SNI`、`(沙箱, 域名)` 有规则、上游证书按 SNI 校验；
-- 只替换 header 值；body 与 query 不动，QUIC 不拦（失败是 401，不是泄露）。
+- The destination IP never changes, so no conntrack and no `SO_ORIGINAL_DST` are needed.
+- Three gates: `Host == SNI`, a rule for `(sandbox, domain)`, and upstream certificate
+  verification against the SNI.
+- Only header values are substituted; body and query are untouched; QUIC is not
+  intercepted (the failure is a 401, not a leak).
 
-全链路流转图：[docs/egress-secret-flow.zh-CN.html](docs/egress-secret-flow.zh-CN.html)，
-设计与判定顺序：[docs/egress-secret-design.zh-CN.md](docs/egress-secret-design.zh-CN.md)，
-用法与运维：[docs/egress-secret-proxy.zh-CN.md](docs/egress-secret-proxy.zh-CN.md)。
+Full-path diagram: [docs/egress-secret-flow.html](docs/egress-secret-flow.html); design and
+decision order: [docs/egress-secret-design.md](docs/egress-secret-design.md); usage and
+operations: [docs/egress-secret-proxy.md](docs/egress-secret-proxy.md).
 
-### 3. 沙箱入网及回包：把沙箱里的 HTTP 端口暴露出去
+### 3. Sandbox ingress and reply: exposing an HTTP port
 
-宿主主动连沙箱时走的是另一条无状态路径：目的地址决定进哪个沙箱，回程由帧到达的 veth 决定是谁。
+When the host dials into a sandbox the path is a different, stateless one: the destination
+address picks the sandbox, and the veth the reply arrives on identifies it.
 
 ```text
-宿主 curl http://10.88.0.3:8080/
-   ▼  内核路由：10.88.0.0/24 dev sbx0
+host curl http://10.88.0.3:8080/
+   ▼  kernel route: 10.88.0.0/24 dev sbx0
 sbx0 TC egress: sbxd_from_host
-   查 IP_TO_IFINDEX → 目的 169.254.0.21，源 169.254.0.1
+   look up IP_TO_IFINDEX → destination 169.254.0.21, source 169.254.0.1
    bpf_redirect(veth)
    ▼
-沙箱服务应答 → 网关 169.254.0.1
+sandbox service replies → gateway 169.254.0.1
    ▼
-veth TC ingress: to_host 分支
-   查 IFINDEX_TO_META → 源 10.88.0.3，目的 10.88.0.1
-   bpf_redirect(sbx0, BPF_F_INGRESS) → 宿主 socket
+veth TC ingress: to_host branch
+   look up IFINDEX_TO_META → source 10.88.0.3, destination 10.88.0.1
+   bpf_redirect(sbx0, BPF_F_INGRESS) → host socket
 ```
 
-- 宿主侧地址只存在于 veth 名字和两张 eBPF map 里，不配在网卡上；
-- 没有会话表、端口不改，去程查目的地址、回程查 veth，两次查找都是无状态的；
-- 想从其他机器访问，用内置反向代理：`--proxy-listen` 默认 `0.0.0.0:5017`，
-  按 `Host: 8080-demo1.<domain>` 找到沙箱和端口，再走上面这条路径。
+- Host-side addresses exist only in veth names and two eBPF maps; they are not configured
+  on any interface.
+- No session table and no port rewriting: inbound looks up the destination address,
+  outbound the veth — both lookups are stateless.
+- To reach a sandbox from another machine, use the built-in reverse proxy:
+  `--proxy-listen` defaults to `0.0.0.0:5017` and resolves `Host: 8080-demo1.<domain>` to
+  a sandbox and port, then follows the same path.
 
-数据路径与隔离边界：[docs/host-ingress.zh-CN.md](docs/host-ingress.zh-CN.md)，
-按域名访问：[docs/reverseproxy.zh-CN.md](docs/reverseproxy.zh-CN.md)。
+Data path and isolation boundary: [docs/host-ingress.md](docs/host-ingress.md); reaching by
+domain: [docs/reverseproxy.md](docs/reverseproxy.md).
 
-## 网络设计要点
+## Network design notes
 
-每个沙箱一个 netns + 一对 veth，协议栈在 gVisor sentry 里。所有沙箱**刻意共用**
-同一个地址 `169.254.0.21/32` 和同一个 MAC `02:53:42:58:00:21`，靠 veth 索引而不是
-IP 区分会话。宿主上不装任何 iptables/nftables 规则：
+Each sandbox gets one netns and one veth pair, with the stack inside gVisor sentry. All
+sandboxes **deliberately share** the same address `169.254.0.21/32` and the same MAC
+`02:53:42:58:00:21`, and are distinguished by veth index rather than by IP. The host
+installs no iptables/nftables rules at all:
 
-- 宿主另给每个沙箱一个本机唯一的地址（默认 `10.88.0.0/24`），宿主端 veth 以它命名，
-  并登记在 `IP_TO_IFINDEX` / `IFINDEX_TO_META` 两张表里；
-- 出向 `from_sandbox`：SNAT，建会话，`bpf_redirect` 直接发出出口网卡；
-- 入向 `from_world`：查会话反查沙箱，还原地址与端口，redirect 回对应 veth；
-- `arp`：应答网关 `169.254.0.1` 的 ARP；
-- `from_host`：挂在 `sbx0` 的 egress，宿主机可以直接用沙箱的宿主侧地址访问它
-  （`curl http://10.88.0.3:8080/`），反方向只放行应答；
-- 会话带 TCP/UDP/ICMP 状态，用户态线程每 5 秒按状态期限（ESTABLISHED 3h → CLOSE 10s）
-  两侧同时清理。
+- the host gives each sandbox a locally unique address (default `10.88.0.0/24`), names the
+  host end of the veth after it, and registers it in the `IP_TO_IFINDEX` /
+  `IFINDEX_TO_META` maps;
+- outbound `from_sandbox`: SNAT, create a session, `bpf_redirect` straight out the egress
+  interface;
+- inbound `from_world`: look up the session to find the sandbox, restore addresses and
+  ports, redirect back into the matching veth;
+- `arp`: answers ARP for the gateway `169.254.0.1`;
+- `from_host`: attached to `sbx0`'s egress, so the host can reach a sandbox at its
+  host-side address (`curl http://10.88.0.3:8080/`), with only replies allowed in the
+  other direction;
+- sessions carry TCP/UDP/ICMP state, and a userspace thread clears both sides every 5
+  seconds according to state lifetimes (ESTABLISHED 3h → CLOSE 10s).
 
-## 构建
+## Build
 
-需要 Rust nightly 之外的常规工具链、`bpf-linker` 与 `llvm`（eBPF 目标）：
+Requires an ordinary toolchain (not nightly), plus `bpf-linker` and `llvm` (for the eBPF
+target):
 
 ```bash
 cargo install bpf-linker
 cargo build --release
 ```
 
-eBPF 目标单独构建：
+The eBPF target builds separately:
 
 ```bash
 cd sbxd-ebpf
 cargo build --release --target bpfel-unknown-none -Z build-std=core
 ```
 
-`sbxd/build.rs` 负责在编译 daemon 时把 eBPF 对象一起编出来。
+`sbxd/build.rs` compiles the eBPF object as part of the daemon build.
 
-## 运行
+## Run
 
-需要 root（加载 eBPF、创建 netns、运行 `runsc`）：
+Requires root (to load eBPF, create netns and run `runsc`):
 
 ```bash
 sudo ./target/release/sbxd --no-gpu &
 sudo ./target/release/sbx new demo1 --bundle /opt/gvisor/bundles/base
 sudo ./target/release/sbx run demo1 -- ping -c 2 1.1.1.1
-sudo ./target/release/sbx ls                      # ADDRESS 列是沙箱的宿主侧地址
-curl http://10.88.0.2:8080/                       # 从宿主机访问沙箱里监听的服务
+sudo ./target/release/sbx ls                      # the ADDRESS column is the host-side address
+curl http://10.88.0.2:8080/                       # reach a service listening inside the sandbox
 sudo ./target/release/sbx rm demo1
 ```
 
-Secret 与反向代理：
+Secrets and the reverse proxy:
 
 ```bash
 sbx secret set demo1 api.openai.com openai sk-xxxxxxxx
@@ -169,15 +188,17 @@ sbx run demo1 -- curl -H 'Authorization: Bearer <proxy-secret-openai>' https://a
 curl -H 'Host: 8080-demo1.sbx.test' http://127.0.0.1:5017/
 ```
 
-调试数据面：
+Debugging the datapath:
 
 ```bash
 bpftool map dump name EGRESS_SESSION
 bpftool map dump name INGRESS_SESSION
 ```
 
-## 已知边界
+## Known boundaries
 
-ICMP 只翻译 echo request/reply（差错报文未处理）；不递减 TTL；不支持 IPv6、IP 选项与
-分片；SNAT 端口计数器非原子；单个出口网卡。Secret 只拦 TCP 443、只改 header、只支持
-HTTP/1.1。详见文档 §12 与各文档的「已知限制」。
+ICMP only translates echo request/reply (error messages are not handled); TTL is not
+decremented; IPv6, IP options and fragmentation are unsupported; the SNAT port counter is
+not atomic; one egress interface. Secrets only cover TCP 443, only rewrite headers, and
+only speak HTTP/1.1. See §12 of the datapath document and each document's "Known
+limitations".

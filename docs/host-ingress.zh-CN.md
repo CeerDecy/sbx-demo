@@ -1,5 +1,7 @@
 # 宿主机入网流量：从宿主机访问沙箱的设计
 
+[English](host-ingress.md) | [中文](host-ingress.zh-CN.md)
+
 本文描述宿主机如何主动访问沙箱里的服务：地址怎么分配、内核和 eBPF 各负责哪一段、一个包在去程和回程上怎么被改写，以及这条路径给沙箱留了多大的口子。
 
 沙箱出网（SNAT 到出口网卡）是另一条路径，见 [ebpf-datapath.zh-CN.md](ebpf-datapath.zh-CN.md)。设备和命名空间的搭建见 [network-architecture.md](network-architecture.md)。
