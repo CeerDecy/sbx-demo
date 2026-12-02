@@ -24,9 +24,13 @@ sbx (CLI) ──unix socket──▶ sbxd ──▶ runsc (gVisor, --network=san
 同一个地址 `169.254.0.21/32` 和同一个 MAC `02:53:42:58:00:21`，靠 veth 索引而不是
 IP 区分会话。宿主上不装任何 iptables/nftables 规则：
 
+- 宿主另给每个沙箱一个本机唯一的地址（默认 `10.88.0.0/24`），宿主端 veth 以它命名，
+  并登记在 `IP_TO_IFINDEX` / `IFINDEX_TO_META` 两张表里；
 - 出向 `from_sandbox`：SNAT，建会话，`bpf_redirect` 直接发出出口网卡；
 - 入向 `from_world`：查会话反查沙箱，还原地址与端口，redirect 回对应 veth；
 - `arp`：应答网关 `169.254.0.1` 的 ARP；
+- `from_host`：挂在 `sbx0` 的 egress，宿主机可以直接用沙箱的宿主侧地址访问它
+  （`curl http://10.88.0.3:8080/`），反方向只放行应答；
 - 会话带 TCP/UDP/ICMP 状态，用户态线程每 5 秒按状态期限（ESTABLISHED 3h → CLOSE 10s）
   两侧同时清理。
 
@@ -60,7 +64,8 @@ cargo build --release --target bpfel-unknown-none -Z build-std=core
 sudo ./target/release/sbxd --no-gpu &
 sudo ./target/release/sbx new demo1 --bundle /opt/gvisor/bundles/base
 sudo ./target/release/sbx run demo1 -- ping -c 2 1.1.1.1
-sudo ./target/release/sbx ls
+sudo ./target/release/sbx ls                      # ADDRESS 列是沙箱的宿主侧地址
+curl http://10.88.0.2:8080/                       # 从宿主机访问沙箱里监听的服务
 sudo ./target/release/sbx rm demo1
 ```
 

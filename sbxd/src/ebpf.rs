@@ -1,8 +1,8 @@
 //! eBPF datapath loaded into the kernel by the daemon.
 //!
 //! The object is compiled from `sbxd-ebpf/` by `build.rs` and holds two
-//! classifiers, both attached to the ingress hook of every sandbox veth
-//! (`v-<id>`): [`FROM_SANDBOX_PROGRAM`] handles traffic leaving the sandbox,
+//! classifiers, both attached to the ingress hook of every sandbox veth:
+//! [`FROM_SANDBOX_PROGRAM`] handles traffic leaving the sandbox,
 //! [`ARP_PROGRAM`] answers its ARP request for the gateway. The former only
 //! copies frame headers into the `FRAMES` ring buffer for now, which the daemon
 //! logs through [`FrameLog`]; rewriting a frame is where the datapath grows.
@@ -13,7 +13,7 @@
 use anyhow::{Context, Result, anyhow};
 use aya::{
     Ebpf, EbpfLoader, Pod,
-    maps::{Array, MapData, RingBuf},
+    maps::{Array, HashMap, MapData, RingBuf},
     programs::{SchedClassifier, TcAttachType},
 };
 use std::{
@@ -36,6 +36,16 @@ const FROM_SANDBOX_PROGRAM: &str = "sbxd_from_sandbox";
 const FROM_WORLD_PROGRAM: &str = "sbxd_from_world";
 /// Answers ARP requests for the gateway.
 const ARP_PROGRAM: &str = "sbxd_arp";
+/// Handles what the host itself sends to a sandbox; attached to the gateway
+/// device.
+const FROM_HOST_PROGRAM: &str = "sbxd_from_host";
+/// Constant naming the loopback device, where a TLS connection taken over for
+/// the secret proxy is delivered.
+const LO_IFINDEX: &str = "LO_IFINDEX";
+/// Constant holding the port the secret proxy listens on.
+const PROXY_PORT: &str = "PROXY_PORT";
+/// Constant holding the `skb->mark` intercepted frames carry.
+const PROXY_MARK: &str = "PROXY_MARK";
 /// Ring buffer the from-sandbox program fills.
 const FRAMES_MAP: &str = "FRAMES";
 /// Constant the from-sandbox program reads the next hop's hardware address
@@ -49,6 +59,12 @@ const EGRESS_IFINDEX: &str = "EGRESS_IFINDEX";
 /// Constant holding the address every sandbox carries, so replies can be
 /// addressed to it.
 const SANDBOX_IP: &str = "SANDBOX_IP";
+/// Constant naming the gateway device, where a sandbox's answer to the host
+/// is handed to the host stack.
+const GATEWAY_IFINDEX: &str = "GATEWAY_IFINDEX";
+/// Constant holding the address of the gateway device: the host's own in the
+/// network sandboxes get their host-side addresses from.
+const HOST_IP: &str = "HOST_IP";
 /// Source-NAT table the datapath translates frames with.
 const SNAT_IPLIST_MAP: &str = "SNAT_IPLIST";
 /// Session table keyed by the reply's five tuple; the expiry sweep empties it.
@@ -56,6 +72,12 @@ const INGRESS_SESSION_MAP: &str = "INGRESS_SESSION";
 /// Session table keyed by the sandbox's own five tuple; the expiry sweep runs
 /// on it and removes from both tables.
 const EGRESS_SESSION_MAP: &str = "EGRESS_SESSION";
+/// Registry of sandboxes: host-side address to the index of the sandbox's veth.
+const IP_TO_IFINDEX_MAP: &str = "IP_TO_IFINDEX";
+/// Registry of sandboxes: veth index to what is known about the sandbox.
+const IFINDEX_TO_META_MAP: &str = "IFINDEX_TO_META";
+/// Veths whose TLS connections the datapath leaves for the secret proxy.
+const INTERCEPT_MAP: &str = "INTERCEPT";
 
 /// First source port handed out; the datapath advances it from here.
 const SNAT_FIRST_PORT: u16 = 30_000;
@@ -84,11 +106,18 @@ impl Datapath {
     /// hardware address becomes a constant of the from-sandbox program, and
     /// the egress address seeds the source-NAT table. Nothing else writes the
     /// table afterwards, so the one write here needs no lock. `sandbox_ip` is
-    /// the address every sandbox carries, which replies are rewritten to.
+    /// the address every sandbox carries, which replies are rewritten to, and
+    /// `host_ip` the address the gateway device carries, which the host talks
+    /// to sandboxes from.
     ///
     /// The returned [`FrameLog`] reads the ring buffer the from-sandbox
     /// program fills; it blocks, so it belongs on a thread of its own.
-    pub fn load(egress: &net::Egress, sandbox_ip: &str) -> Result<(Self, FrameLog)> {
+    pub fn load(
+        egress: &net::Egress,
+        sandbox_ip: &str,
+        host_ip: Ipv4Addr,
+        proxy_port: u16,
+    ) -> Result<(Self, FrameLog)> {
         if egress.next_hop_mac == [0; 6] {
             return Err(anyhow!("next hop MAC must be resolved before loading"));
         }
@@ -98,11 +127,22 @@ impl Datapath {
         // Translated frames are redirected straight out this interface, and
         // the from-world handler is attached to it.
         let egress_ifindex = interface_index(&egress.interface)?;
+        let gateway_ifindex = interface_index(net::GATEWAY_LINK)?;
+        // Intercepted frames are handed back to the host stack here.
+        let lo_ifindex = interface_index("lo")?;
+        if proxy_port == 0 {
+            return Err(anyhow!("the secret proxy port must not be zero"));
+        }
         let mut bpf = EbpfLoader::new()
             .override_global(NEXT_HOP_MAC, &egress.next_hop_mac[..], true)
             .override_global(EGRESS_MAC, &egress.source_mac[..], true)
             .override_global(EGRESS_IFINDEX, &egress_ifindex, true)
             .override_global(SANDBOX_IP, &sandbox_ip.octets()[..], true)
+            .override_global(GATEWAY_IFINDEX, &gateway_ifindex, true)
+            .override_global(HOST_IP, &host_ip.octets()[..], true)
+            .override_global(LO_IFINDEX, &lo_ifindex, true)
+            .override_global(PROXY_PORT, &proxy_port, true)
+            .override_global(PROXY_MARK, &net::PROXY_MARK, true)
             .load(OBJECT)
             .context("load eBPF object")?;
         let mut snat: Array<&mut MapData, SnatEntry> = bpf
@@ -116,7 +156,12 @@ impl Datapath {
         };
         snat.set(0, &seed, 0)
             .map_err(|e| anyhow!("write {SNAT_IPLIST_MAP}: {e}"))?;
-        for name in [FROM_SANDBOX_PROGRAM, FROM_WORLD_PROGRAM, ARP_PROGRAM] {
+        for name in [
+            FROM_SANDBOX_PROGRAM,
+            FROM_WORLD_PROGRAM,
+            ARP_PROGRAM,
+            FROM_HOST_PROGRAM,
+        ] {
             let program: &mut SchedClassifier = bpf
                 .program_mut(name)
                 .ok_or_else(|| anyhow!("eBPF program {name} is missing"))?
@@ -136,6 +181,16 @@ impl Datapath {
         program
             .attach(egress_ifindex, TcAttachType::Ingress)
             .with_context(|| format!("attach {FROM_WORLD_PROGRAM} to {}", egress.interface))?;
+        // The kernel routes the sandbox network out the gateway device, so
+        // what the host sends to a sandbox is caught on its way out of it.
+        let program: &mut SchedClassifier = bpf
+            .program_mut(FROM_HOST_PROGRAM)
+            .ok_or_else(|| anyhow!("eBPF program {FROM_HOST_PROGRAM} is missing"))?
+            .try_into()
+            .map_err(|e| anyhow!("{FROM_HOST_PROGRAM} is not a classifier: {e}"))?;
+        program
+            .attach(gateway_ifindex, TcAttachType::Egress)
+            .with_context(|| format!("attach {FROM_HOST_PROGRAM} to {}", net::GATEWAY_LINK))?;
         let frames = bpf
             .take_map(FRAMES_MAP)
             .ok_or_else(|| anyhow!("eBPF map {FRAMES_MAP} is missing"))?;
@@ -161,13 +216,25 @@ impl Datapath {
         Ok(SessionExpiry::new(egress, ingress, egress_ip.octets()))
     }
 
-    /// Attaches both classifiers to the ingress hook of one sandbox veth.
+    /// Enters one sandbox into the registry and attaches both classifiers to
+    /// the ingress hook of its veth.
+    ///
+    /// `address` is the address the host knows the sandbox by. The registry is
+    /// written first, so no frame is classified on a veth the datapath cannot
+    /// name yet.
     ///
     /// The from-sandbox handler goes first: classifiers on one hook run in
     /// attach order, and the ARP responder redirects the frames it handles, so
     /// it would hide them from a program attached after it.
-    pub fn attach(&mut self, interface: &str) -> Result<()> {
+    pub fn attach(&mut self, interface: &str, address: Ipv4Addr) -> Result<()> {
         let index = interface_index(interface)?;
+        let ip = address.octets();
+        table::<[u8; 4], u32>(&mut self.bpf, IP_TO_IFINDEX_MAP)?
+            .insert(&ip, &index, 0)
+            .map_err(|e| anyhow!("write {IP_TO_IFINDEX_MAP}: {e}"))?;
+        table::<u32, SandboxMeta>(&mut self.bpf, IFINDEX_TO_META_MAP)?
+            .insert(&index, &SandboxMeta { ip }, 0)
+            .map_err(|e| anyhow!("write {IFINDEX_TO_META_MAP}: {e}"))?;
         for name in [FROM_SANDBOX_PROGRAM, ARP_PROGRAM] {
             let program: &mut SchedClassifier = self
                 .bpf
@@ -181,6 +248,62 @@ impl Datapath {
         }
         Ok(())
     }
+
+    /// Arms or disarms the secret proxy for one sandbox.
+    ///
+    /// While a sandbox is armed, its TLS connections are left for the proxy
+    /// instead of being source-NATed out of the host. The entry is keyed by
+    /// the veth index, so a sandbox that is gone leaves nothing behind.
+    pub fn set_intercept(&mut self, interface: &str, on: bool) -> Result<()> {
+        let index = interface_index(interface)?;
+        let mut intercept = table::<u32, u8>(&mut self.bpf, INTERCEPT_MAP)?;
+        if on {
+            intercept
+                .insert(&index, &1, 0)
+                .map_err(|e| anyhow!("write {INTERCEPT_MAP}: {e}"))
+        } else {
+            match intercept.remove(&index) {
+                Ok(()) => Ok(()),
+                // Already absent: disarming twice is not an error.
+                Err(aya::maps::MapError::KeyNotFound) => Ok(()),
+                Err(e) => Err(anyhow!("remove from {INTERCEPT_MAP}: {e}")),
+            }
+        }
+    }
+
+    /// Takes the sandbox with this address out of the registry.
+    ///
+    /// The veth index comes from the registry itself, so this works after the
+    /// veth is gone. Best effort: a sandbox that was never entered, or only
+    /// half, leaves nothing to report.
+    pub fn forget(&mut self, address: Ipv4Addr) {
+        let ip = address.octets();
+        let Ok(mut addresses) = table::<[u8; 4], u32>(&mut self.bpf, IP_TO_IFINDEX_MAP) else {
+            return;
+        };
+        let index = addresses.get(&ip, 0);
+        let _ = addresses.remove(&ip);
+        if let Ok(index) = index
+            && let Ok(mut metas) = table::<u32, SandboxMeta>(&mut self.bpf, IFINDEX_TO_META_MAP)
+        {
+            let _ = metas.remove(&index);
+            if let Ok(mut intercept) = table::<u32, u8>(&mut self.bpf, INTERCEPT_MAP) {
+                let _ = intercept.remove(&index);
+            }
+        }
+    }
+}
+
+/// Opens the hash map `name` of the loaded object with these key and value
+/// types.
+fn table<'a, K: Pod, V: Pod>(
+    bpf: &'a mut Ebpf,
+    name: &str,
+) -> Result<HashMap<&'a mut MapData, K, V>> {
+    bpf.map_mut(name)
+        .ok_or_else(|| anyhow!("eBPF map {name} is missing"))?
+        .try_into()
+        .map_err(|e| anyhow!("open {name}: {e}"))
 }
 
 /// Debug feed of the frames the from-sandbox program reports.
@@ -261,6 +384,18 @@ struct SnatEntry {
 unsafe impl Pod for SnatEntry {}
 
 const _: () = assert!(size_of::<SnatEntry>() == 6);
+
+/// Mirror of `SandboxMeta` in `sbxd-ebpf/src/sandbox.rs`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+struct SandboxMeta {
+    ip: [u8; 4],
+}
+
+// SAFETY: the only field is a byte array; every bit pattern is a valid value.
+unsafe impl Pod for SandboxMeta {}
+
+const _: () = assert!(size_of::<SandboxMeta>() == 4);
 
 impl FrameEvent {
     /// Reads one event off the ring buffer.

@@ -87,6 +87,25 @@ pub enum Request {
     GpuAttach {
         id: String,
     },
+    /// Sets one secret for a sandbox: the value the proxy substitutes for
+    /// `<proxy-secret-NAME>` in requests to `domain`.
+    SetSecret {
+        id: String,
+        domain: String,
+        name: String,
+        value: String,
+    },
+    /// Removes one secret.
+    RmSecret {
+        id: String,
+        domain: String,
+        name: String,
+    },
+    /// Lists secrets, without their values; all sandboxes when `id` is none.
+    LsSecrets {
+        #[serde(default)]
+        id: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -191,6 +210,10 @@ mod tests {
             json!({"op":"attach","id":"x","shell":true,"rows":50,"cols":200}),
             json!({"op":"resize","rows":40,"cols":120}),
             json!({"op":"gpu-attach","id":"x"}),
+            json!({"op":"set-secret","id":"x","domain":"api.openai.com","name":"openai","value":"sk-1"}),
+            json!({"op":"rm-secret","id":"x","domain":"api.openai.com","name":"openai"}),
+            json!({"op":"ls-secrets","id":null}),
+            json!({"op":"ls-secrets","id":"x"}),
         ] {
             let request: Request = serde_json::from_value(value.clone()).unwrap();
             assert_eq!(serde_json::to_value(&request).unwrap(), value);

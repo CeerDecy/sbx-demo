@@ -1,8 +1,9 @@
 //! Daemon configuration and command-line parsing.
 
+use crate::net;
 use anyhow::{Result, anyhow};
 use sbx_proto::DEFAULT_SOCKET;
-use std::{fs, path::PathBuf};
+use std::{fs, net::SocketAddr, path::PathBuf};
 
 /// Every path, address and mode the daemon works with.
 ///
@@ -24,6 +25,17 @@ pub struct Config {
     pub state: PathBuf,
     /// The address every sandbox eth0 carries.
     pub ident: String,
+    /// The network each sandbox gets its host-side address from.
+    pub network: net::Network,
+    /// Where the reverse proxy into sandboxes listens.
+    pub proxy_listen: SocketAddr,
+    /// Where the secret proxy listens. TLS connections from sandboxes that
+    /// have secrets are delivered here.
+    pub secret_proxy_listen: SocketAddr,
+    /// Directory holding the CA the secret proxy signs with.
+    pub ca_dir: PathBuf,
+    /// Persisted per-sandbox secrets.
+    pub secrets: PathBuf,
     /// Whether runsc starts with nvproxy.
     pub gpu: bool,
 }
@@ -38,6 +50,11 @@ impl Default for Config {
             default_bundle: "/opt/gvisor/bundles/alpine".into(),
             state: "/var/lib/sbxd/state.json".into(),
             ident: "169.254.0.21".into(),
+            network: net::DEFAULT_NETWORK,
+            proxy_listen: SocketAddr::from(([0, 0, 0, 0], 5017)),
+            secret_proxy_listen: SocketAddr::from(([0, 0, 0, 0], 8443)),
+            ca_dir: "/var/lib/sbxd/ca".into(),
+            secrets: "/var/lib/sbxd/secrets.json".into(),
             gpu: nvidia_device_ready(),
         }
     }
@@ -68,6 +85,11 @@ pub fn parse_args() -> Result<Config> {
             "--default-bundle" => config.default_bundle = value.into(),
             "--state" => config.state = value.into(),
             "--ident" => config.ident = value,
+            "--network" => config.network = value.parse()?,
+            "--proxy-listen" => config.proxy_listen = value.parse()?,
+            "--secret-proxy-listen" => config.secret_proxy_listen = value.parse()?,
+            "--ca-dir" => config.ca_dir = value.into(),
+            "--secrets" => config.secrets = value.into(),
             _ => return Err(anyhow!("unknown flag {arg}")),
         }
     }

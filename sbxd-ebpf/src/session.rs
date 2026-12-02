@@ -185,7 +185,7 @@ pub struct IngressSessionValue {
     /// Port the sandbox sent from, in network byte order; it becomes the
     /// destination port of the returning frame.
     pub sbx_port: u16,
-    /// Index of the sandbox's `v-<id>` veth on the host, where the returning
+    /// Index of the sandbox's veth on the host, where the returning
     /// frame is redirected.
     pub veth_ifindex: u32,
     /// Connection state, one of the `TCP_*` or `UDP_*` values above. Kept in
@@ -224,7 +224,7 @@ const _: () = assert!(size_of::<EgressSessionValue>() == 16);
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct EgressSessionKey {
-    /// Index of the `v-<id>` veth the frame arrived on.
+    /// Index of the sandbox veth the frame arrived on.
     pub veth_ifindex: u32,
     /// The flow as the sandbox sent it: `src` is the sandbox, `dst` the peer.
     pub flow: SessionKey,

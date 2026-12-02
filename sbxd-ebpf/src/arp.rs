@@ -1,6 +1,6 @@
 //! Answers ARP requests for the gateway address.
 //!
-//! Attached to the TC ingress hook of every sandbox veth (`v-<id>`). A sandbox
+//! Attached to the TC ingress hook of every sandbox veth. A sandbox
 //! has only a default route through `169.254.0.1`, so the first frame it ever
 //! sends is an ARP broadcast for that address. This program rewrites the
 //! request into a reply carrying the MAC of the host-side `sbx0` device and
@@ -8,7 +8,7 @@
 //! Everything that is not such a request passes through untouched.
 
 use crate::{
-    consts::{ETH_HDR_LEN, ETH_P_ARP, ETH_P_IPV4},
+    consts::{ETH_HDR_LEN, ETH_P_ARP, ETH_P_IPV4, GATEWAY_IP, GATEWAY_MAC},
     skb,
 };
 use aya_ebpf::{
@@ -18,11 +18,6 @@ use aya_ebpf::{
     programs::TcContext,
 };
 use aya_ebpf_bindings::helpers::bpf_redirect;
-
-/// Address every sandbox routes through.
-const GATEWAY_IP: [u8; 4] = [169, 254, 0, 1];
-/// MAC of the host-side `sbx0` device; the sandbox sees it as the gateway's.
-const GATEWAY_MAC: [u8; 6] = [0x02, 0x53, 0x42, 0x58, 0x00, 0x01];
 
 const ARP_LEN: usize = 28;
 const ARPHRD_ETHER: u16 = 1;

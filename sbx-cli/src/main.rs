@@ -97,6 +97,49 @@ enum Command {
         /// Sandbox id
         id: String,
     },
+
+    /// Manage the secrets the egress proxy may put into a sandbox's requests
+    Secret {
+        #[command(subcommand)]
+        command: SecretCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum SecretCommand {
+    /// Let a sandbox reach one domain with a secret
+    Set {
+        /// Sandbox id
+        id: String,
+
+        /// Domain the secret may be sent to, e.g. api.openai.com
+        domain: String,
+
+        /// Name used in the placeholder: <proxy-secret-NAME>
+        name: String,
+
+        /// The secret itself
+        value: String,
+    },
+
+    /// Remove one secret
+    Rm {
+        /// Sandbox id
+        id: String,
+
+        /// Domain the secret was set for
+        domain: String,
+
+        /// Placeholder name
+        name: String,
+    },
+
+    /// List configured secrets, without their values
+    Ls {
+        /// Only this sandbox
+        #[arg(long)]
+        id: Option<String>,
+    },
 }
 
 impl From<Command> for Request {
@@ -113,6 +156,21 @@ impl From<Command> for Request {
                 cols: 80,
             },
             Command::GpuAttach { id } => Request::GpuAttach { id },
+            Command::Secret { command } => match command {
+                SecretCommand::Set {
+                    id,
+                    domain,
+                    name,
+                    value,
+                } => Request::SetSecret {
+                    id,
+                    domain,
+                    name,
+                    value,
+                },
+                SecretCommand::Rm { id, domain, name } => Request::RmSecret { id, domain, name },
+                SecretCommand::Ls { id } => Request::LsSecrets { id },
+            },
         }
     }
 }
@@ -161,7 +219,8 @@ fn print_table(header: &[&str], rows: &[Vec<String>]) {
 
 fn render_new(data: &Value) {
     println!("sandbox/{} created", field(data, "id"));
-    println!("  address   {}", field(data, "ident"));
+    println!("  address   {}", field(data, "address"));
+    println!("  ident     {}", field(data, "ident"));
     println!("  veth      {}", field(data, "veth"));
     println!("  netns     {}", field(data, "netns"));
     println!("  bundle    {}", field(data, "bundle"));
@@ -202,12 +261,49 @@ fn render_run(data: &Value) {
     }
 }
 
+/// Secrets are listed without values: the file is the only place a value is
+/// kept.
+fn render_secrets(data: &Value) {
+    let mut rows: Vec<Vec<String>> = data
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .map(|item| {
+                    vec![
+                        field(item, "id").to_string(),
+                        field(item, "domain").to_string(),
+                        field(item, "name").to_string(),
+                    ]
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if rows.is_empty() {
+        eprintln!("No secrets set.");
+        return;
+    }
+    rows.sort();
+    print_table(&["ID", "DOMAIN", "NAME"], &rows);
+}
+
 fn render(request: &Request, data: &Value) {
     match request {
         Request::New { .. } => render_new(data),
         Request::Ls {} => render_ls(data),
         Request::Rm { .. } => println!("sandbox/{} removed", field(data, "id")),
         Request::Run { .. } => render_run(data),
+        Request::LsSecrets { .. } => render_secrets(data),
+        Request::SetSecret {
+            id, domain, name, ..
+        } => println!("secret/{name} set for sandbox/{id} on {domain}"),
+        Request::RmSecret { id, domain, name } => {
+            if data.get("removed").and_then(Value::as_bool) == Some(true) {
+                println!("secret/{name} removed from sandbox/{id} on {domain}");
+            } else {
+                println!("no secret/{name} for sandbox/{id} on {domain}");
+            }
+        }
         _ => println!("{}", serde_json::to_string_pretty(data).unwrap_or_default()),
     }
 }

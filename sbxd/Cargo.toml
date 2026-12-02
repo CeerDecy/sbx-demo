@@ -10,3 +10,16 @@ serde_json = "1"
 sbx-proto = { path = "../sbx-proto" }
 libc = "0.2.191"
 aya = "0.16.0"
+tokio = { version = "1", features = ["rt", "net", "time", "io-util"] }
+hyper = { version = "1", features = ["http1", "server", "client"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+# The secret proxy: TLS on both sides, and the CA that signs what a sandbox
+# is shown. Ring is chosen over aws-lc-rs so the daemon builds without a C
+# toolchain of its own.
+rustls = { version = "0.23", default-features = false, features = ["logging", "std", "tls12", "ring"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "tls12", "ring"] }
+# The host's own trust store is read as PEM with this; it is the same parser
+# rcgen uses, so it costs nothing extra.
+pem = "3"
+rcgen = "0.14"

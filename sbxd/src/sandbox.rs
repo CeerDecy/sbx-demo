@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::{
     fs,
     io::{Read, Seek, SeekFrom},
+    net::Ipv4Addr,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
@@ -43,7 +44,7 @@ pub fn exists(c: &Config, id: &str) -> Result<bool> {
 /// Creates a sandbox and starts its init process.
 ///
 /// On any failure the partially built sandbox is torn down again by
-/// [`Rollback`]: namespace, runsc sandbox, state entry and reserved index.
+/// [`Rollback`]: namespace, runsc sandbox, state entry and datapath registry.
 pub fn create(
     daemon: &Daemon,
     id: String,
@@ -74,27 +75,26 @@ pub fn create(
     }
     let _lifecycle = daemon.lifecycle.lock().expect("lifecycle lock poisoned");
     let ns = format!("sbx-{id}");
-    let veth = format!("v-{id}");
     if net::namespace_exists(&ns) || exists(c, &id)? {
         return Err(error::coded(
             ErrorCode::AlreadyExists,
             format!("sandbox or network namespace '{id}' already exists"),
         ));
     }
-    let (old_index, index) = {
+    let address = {
         let state = daemon.state.lock().expect("state lock poisoned");
-        let recorded: Vec<u32> = state.entries.iter().map(|record| record.index).collect();
-        (state.next_index, net::allocate_index(&recorded)?)
+        let recorded: Vec<Ipv4Addr> = state.entries.iter().map(|record| record.address).collect();
+        net::allocate_address(&c.network, &recorded)?
     };
+    let veth = net::veth_name(address);
     net::create_namespace(&ns)?;
     let mut rollback = Rollback {
         active: true,
         ns: ns.clone(),
         daemon,
-        old_index,
+        address,
         started_id: None,
     };
-    daemon.state.lock().expect("state lock poisoned").next_index = index + 1;
     net::attach_interface(&ns, &veth, &c.ident)?;
     // The datapath answers the gateway's ARP on this veth; without it the
     // sandbox cannot resolve its next hop. Failure rolls the sandbox back.
@@ -102,10 +102,10 @@ pub fn create(
         .ebpf
         .lock()
         .expect("ebpf lock poisoned")
-        .attach(&veth)
+        .attach(&veth, address)
         .with_context(|| format!("attach eBPF to {veth}"))?;
     let private_bundle = c.bundles.join(format!("sbx-{id}"));
-    bundle::prepare(&base, &private_bundle, &ns)?;
+    bundle::prepare(&base, &private_bundle, &ns, Some(daemon.ca_pem()))?;
     start(daemon, &id, &private_bundle)?;
     rollback.started_id = Some(id.clone());
     let record = SandboxRecord {
@@ -114,7 +114,7 @@ pub fn create(
         netns: ns,
         veth,
         ident: c.ident.clone(),
-        index,
+        address,
     };
     daemon
         .state
@@ -123,6 +123,20 @@ pub fn create(
         .entries
         .push(record.clone());
     daemon.persist()?;
+    // A secret may have been set before the sandbox existed; now there is a
+    // veth to arm, so the datapath can start taking its TLS connections.
+    if daemon
+        .secrets
+        .lock()
+        .expect("secrets lock poisoned")
+        .armed(&record.id)
+    {
+        daemon
+            .ebpf
+            .lock()
+            .expect("ebpf lock poisoned")
+            .set_intercept(&record.veth, true)?;
+    }
     rollback.active = false;
     Ok(record)
 }
@@ -183,8 +197,10 @@ fn start(daemon: &Daemon, id: &str, private_bundle: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Lists what runsc reports, enriched with the sandbox's address and netns.
-pub fn list(c: &Config) -> Result<Value> {
+/// Lists what runsc reports, enriched with the sandbox's host-side address
+/// and netns.
+pub fn list(daemon: &Daemon) -> Result<Value> {
+    let c = &daemon.config;
     let output = command::output(&c.runsc, &["--root", &c.runsc_root, "list"])?;
     if !output.status.success() {
         return Err(error::coded(
@@ -192,6 +208,7 @@ pub fn list(c: &Config) -> Result<Value> {
             String::from_utf8_lossy(&output.stderr).to_string(),
         ));
     }
+    let state = daemon.state.lock().expect("state lock poisoned");
     let mut result = Vec::new();
     for line in String::from_utf8_lossy(&output.stdout).lines().skip(1) {
         let fields: Vec<_> = line.split_whitespace().collect();
@@ -199,20 +216,12 @@ pub fn list(c: &Config) -> Result<Value> {
             continue;
         };
         let ns = format!("sbx-{id}");
-        let address = command::output(
-            "ip",
-            &[
-                "netns", "exec", &ns, "ip", "-4", "-o", "addr", "show", "eth0",
-            ],
-        )
-        .ok()
-        .and_then(|o| {
-            String::from_utf8_lossy(&o.stdout)
-                .split_whitespace()
-                .nth(3)
-                .map(str::to_owned)
-        })
-        .unwrap_or_else(|| "none".into());
+        // A sandbox this daemon has no record of has no address it can name.
+        let address = state
+            .entries
+            .iter()
+            .find(|record| record.id == *id)
+            .map_or_else(|| "none".into(), |record| record.address.to_string());
         let netns = if net::namespace_exists(&ns) {
             ns
         } else {
@@ -265,12 +274,29 @@ pub fn remove(daemon: &Daemon, id: String) -> Result<Value> {
     thread::sleep(Duration::from_secs(1));
     let _ = command::status(&c.runsc, &["--root", &c.runsc_root, "delete", &id]);
     net::delete_namespace(&ns);
-    daemon
-        .state
-        .lock()
-        .expect("state lock poisoned")
-        .entries
-        .retain(|record| record.id != id);
+    let address = {
+        let mut state = daemon.state.lock().expect("state lock poisoned");
+        let address = state
+            .entries
+            .iter()
+            .find(|record| record.id == id)
+            .map(|record| record.address);
+        state.entries.retain(|record| record.id != id);
+        address
+    };
+    if let Some(address) = address {
+        daemon
+            .ebpf
+            .lock()
+            .expect("ebpf lock poisoned")
+            .forget(address);
+    }
+    // Secrets belong to the sandbox; it is gone, so are they.
+    {
+        let mut secrets = daemon.secrets.lock().expect("secrets lock poisoned");
+        secrets.forget(&id);
+        secrets.save(&daemon.config.secrets)?;
+    }
     daemon.persist()?;
     Ok(json!({"id":id,"removed":true}))
 }
@@ -280,7 +306,8 @@ struct Rollback<'a> {
     active: bool,
     ns: String,
     daemon: &'a Daemon,
-    old_index: u32,
+    /// Host-side address reserved for the sandbox.
+    address: Ipv4Addr,
     started_id: Option<String>,
 }
 
@@ -295,11 +322,13 @@ impl Drop for Rollback<'_> {
             let _ = command::status(&c.runsc, &["--root", &c.runsc_root, "delete", id]);
         }
         net::delete_namespace(&self.ns);
-        if let Ok(mut state) = self.daemon.state.lock() {
-            state.next_index = self.old_index;
-            if let Some(id) = &self.started_id {
-                state.entries.retain(|record| record.id != *id);
-            }
+        if let Ok(mut ebpf) = self.daemon.ebpf.lock() {
+            ebpf.forget(self.address);
+        }
+        if let Some(id) = &self.started_id
+            && let Ok(mut state) = self.daemon.state.lock()
+        {
+            state.entries.retain(|record| record.id != *id);
         }
     }
 }
@@ -316,22 +345,5 @@ mod tests {
         assert!(!valid_id("-a"));
         assert!(!valid_id("a_1"));
         assert!(!valid_id(&"a".repeat(32)));
-    }
-
-    #[test]
-    fn index_derivation() {
-        assert_eq!(
-            net::derive_indices(
-                "3: v-alpha    inet 10.30.0.2/31 scope global v-alpha\n9: eth0 inet 10.30.0.99/24"
-            )
-            .into_iter()
-            .max()
-            .unwrap_or(0),
-            1
-        );
-        assert_eq!(
-            net::derive_indices("3: v-a inet 10.30.0.8/31\n4: v-b inet 10.30.0.13/31"),
-            vec![4, 6]
-        );
     }
 }

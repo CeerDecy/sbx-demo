@@ -13,6 +13,8 @@ pub const ETH_P_ARP: u16 = 0x0806;
 pub const SANDBOX_MAC: [u8; 6] = [0x02, 0x53, 0x42, 0x58, 0x00, 0x21];
 /// Hardware address of the `sbx0` gateway device; mirrors `net::GATEWAY_MAC`.
 pub const GATEWAY_MAC: [u8; 6] = [0x02, 0x53, 0x42, 0x58, 0x00, 0x01];
+/// Address every sandbox routes through: the host, as a sandbox sees it.
+pub const GATEWAY_IP: [u8; 4] = [169, 254, 0, 1];
 
 pub const IPPROTO_ICMP: u8 = 1;
 pub const IPPROTO_TCP: u8 = 6;

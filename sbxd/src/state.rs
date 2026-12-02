@@ -1,13 +1,11 @@
-//! On-disk daemon state: the index high-water mark and one record per sandbox.
+//! On-disk daemon state: one record per sandbox.
 
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::{net::Ipv4Addr, path::PathBuf};
 
 /// Persisted between runs in `config.state`.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct State {
-    /// One past the highest index ever handed out; only used by rollback.
-    pub next_index: u32,
     /// Sandboxes this daemon created, as last known.
     pub entries: Vec<SandboxRecord>,
 }
@@ -19,8 +17,10 @@ pub struct SandboxRecord {
     /// Private copy of the bundle, also the runsc bundle directory.
     pub bundle: PathBuf,
     pub netns: String,
-    /// Host end of the veth pair.
+    /// Host end of the veth pair, named after `address`.
     pub veth: String,
+    /// The address the sandbox carries inside; the same for every sandbox.
     pub ident: String,
-    pub index: u32,
+    /// The address the host knows this sandbox by; unique on this host.
+    pub address: Ipv4Addr,
 }
