@@ -179,6 +179,29 @@ bpftool map dump name EGRESS_SESSION
 bpftool map dump name INGRESS_SESSION
 ```
 
+## 性能测试
+
+这里在我自己的 PC 上做了几次非严谨的 eBPF 和 iptables 的对比 Benchmark 测试，考虑到机器上只启动了一个 Sandbox，可能并不能反应实际生产场景下的性能，但可以作为一个简单的对比参考。测试方法与完整结果见 [docs/benchmark-report.zh-CN.md](docs/benchmark-report.zh-CN.md)。
+
+### 连接速率与并发
+
+| 指标 | eBPF | iptables |
+| --- | --- | --- |
+| 串行连接 / 秒 | 696 | 435 |
+| 100 / 500 / 1000 并发 | 全部建立，0 失败 | 全部建立，0 失败 |
+
+### 分位数与长尾稳定性
+
+试了几次 iptables 的 p99.9 都会出现 200+ ms 的延迟，暂不清楚原因，eBPF 偶尔也会有几次，但整体比 iptables 要稳定很多。
+
+| 分位 | eBPF | iptables |
+| --- | --- | --- |
+| p50 | 1.57 ms | 1.66 ms |
+| p90 | 1.90 ms | 2.06 ms |
+| p99 | 2.16 ms | 2.87 ms |
+| p99.9 | 3.66 ms | 209.9 ms |
+| 请求 / 秒 | 621（602–662） | 408（327–519） |
+
 ## 已知边界
 
 ICMP 只翻译 echo request/reply（差错报文未处理）；不递减 TTL；不支持 IPv6、IP 选项与

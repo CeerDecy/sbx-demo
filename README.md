@@ -200,6 +200,34 @@ bpftool map dump name EGRESS_SESSION
 bpftool map dump name INGRESS_SESSION
 ```
 
+## Performance
+
+A few informal benchmark runs compared eBPF with iptables on a personal machine.
+Only one sandbox was running, so the numbers may not reflect production; treat
+them as a rough reference. Method and the full result set:
+[docs/benchmark-report.md](docs/benchmark-report.md).
+
+### Connection rate and concurrency
+
+| Metric | eBPF | iptables |
+| --- | --- | --- |
+| Sequential connections / s | 696 | 435 |
+| 100 / 500 / 1000 simultaneous | all opened, 0 failed | all opened, 0 failed |
+
+### Percentiles and tail stability
+
+Across several runs, iptables p99.9 landed at 200+ ms every time; the cause is
+not known yet. eBPF shows the same stall occasionally but is considerably more
+stable overall.
+
+| Percentile | eBPF | iptables |
+| --- | --- | --- |
+| p50 | 1.57 ms | 1.66 ms |
+| p90 | 1.90 ms | 2.06 ms |
+| p99 | 2.16 ms | 2.87 ms |
+| p99.9 | 3.66 ms | 209.9 ms |
+| Requests / s | 621 (602–662) | 408 (327–519) |
+
 ## Known boundaries
 
 ICMP only translates echo request/reply (error messages are not handled); TTL is not
