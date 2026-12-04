@@ -1,0 +1,59 @@
+{
+  "benchmark": "network-performance",
+  "timestamp": "2026-12-03T14:02:03Z",
+  "remote_host": "192.168.100.2",
+  "sandbox": "demo1",
+  "egress_interface": "wlo1",
+  "host_ip": "192.168.0.114",
+  "local_endpoint": true,
+  "blob_bytes": 67108864,
+  "runs": 1,
+  "ping_count": 10,
+  "conn_count": 50,
+  "ebpf": {
+    "latency": [
+      {
+        "min_ms": 0.504,
+        "avg_ms": 0.908,
+        "max_ms": 1.281,
+        "softirq_jiffies": 3
+      }
+    ],
+    "throughput": [
+      {
+        "error": "transfer did not happen (listener missing?)",
+        "softirq_jiffies": 0
+      }
+    ],
+    "connection_rate": [
+      {
+        "requests": 50,
+        "elapsed_s": 0.001,
+        "req_per_sec": 50000,
+        "softirq_jiffies": 0
+      }
+    ]
+  },
+  "iptables": {
+    "latency": [
+      {
+        "error": "ping failed",
+        "softirq_jiffies": 1
+      }
+    ],
+    "throughput": [
+      {
+        "error": "transfer did not happen (listener missing?)",
+        "softirq_jiffies": 0
+      }
+    ],
+    "connection_rate": [
+      {
+        "requests": 50,
+        "elapsed_s": 0.001,
+        "req_per_sec": 50000,
+        "softirq_jiffies": 0
+      }
+    ]
+  }
+}

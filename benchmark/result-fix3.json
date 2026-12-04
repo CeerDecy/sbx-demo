@@ -1,0 +1,580 @@
+{
+  "benchmark": "metrics-matrix",
+  "timestamp": "2026-12-04T04:17:15Z",
+  "modes": "both",
+  "sections": "pps,scale",
+  "flows": 1000000,
+  "blob_mb": 64,
+  "local_endpoint": true,
+  "client": "static C, inside the sandbox",
+  "ebpf": {
+    "pps": {
+      "generator_ceiling": {
+        "size": 64,
+        "target_pps": 0,
+        "sent": 488020,
+        "pps": 162673.2,
+        "received": 488020,
+        "lost": 0,
+        "loss_pct": 0,
+        "note": "generator ceiling: gVisor + one thread, unpaced"
+      },
+      "ramp": [
+        {
+          "size": 64,
+          "target_pps": 5000,
+          "sent": 24999,
+          "pps": 4999.4,
+          "received": 24999,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 10000,
+          "sent": 49992,
+          "pps": 9998.2,
+          "received": 49992,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 25000,
+          "sent": 124950,
+          "pps": 24990.0,
+          "received": 124950,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 50000,
+          "sent": 249967,
+          "pps": 49993.4,
+          "received": 249967,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 75000,
+          "sent": 374942,
+          "pps": 74988.2,
+          "received": 374942,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 100000,
+          "sent": 499974,
+          "pps": 99994.8,
+          "received": 499974,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 150000,
+          "sent": 749884,
+          "pps": 149976.8,
+          "received": 749884,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 200000,
+          "sent": 806504,
+          "pps": 161300.7,
+          "received": 806504,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "generator_limited_at": 200000,
+          "achieved_pps": 161300.7
+        },
+        {
+          "size": 64,
+          "max_zero_loss_pps": 150000
+        },
+        {
+          "size": 512,
+          "target_pps": 5000,
+          "sent": 24996,
+          "pps": 4999.0,
+          "received": 24996,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 10000,
+          "sent": 49996,
+          "pps": 9999.0,
+          "received": 49996,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 25000,
+          "sent": 124979,
+          "pps": 24995.8,
+          "received": 124979,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 50000,
+          "sent": 249964,
+          "pps": 49992.7,
+          "received": 249964,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 75000,
+          "sent": 374982,
+          "pps": 74996.3,
+          "received": 374982,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 100000,
+          "sent": 499974,
+          "pps": 99994.8,
+          "received": 499974,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 150000,
+          "sent": 749977,
+          "pps": 149995.3,
+          "received": 749977,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 200000,
+          "sent": 847436,
+          "pps": 169487.1,
+          "received": 847436,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "generator_limited_at": 200000,
+          "achieved_pps": 169487.1
+        },
+        {
+          "size": 512,
+          "max_zero_loss_pps": 150000
+        },
+        {
+          "size": 1400,
+          "target_pps": 5000,
+          "sent": 24997,
+          "pps": 4999.3,
+          "received": 24997,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 10000,
+          "sent": 49991,
+          "pps": 9998.2,
+          "received": 49991,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 25000,
+          "sent": 124951,
+          "pps": 24990.1,
+          "received": 124951,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 50000,
+          "sent": 249997,
+          "pps": 49999.3,
+          "received": 249997,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 75000,
+          "sent": 374980,
+          "pps": 74996.0,
+          "received": 374980,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 100000,
+          "sent": 499912,
+          "pps": 99982.4,
+          "received": 499912,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 150000,
+          "sent": 749535,
+          "pps": 149906.9,
+          "received": 749535,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 200000,
+          "sent": 794946,
+          "pps": 158989.1,
+          "received": 794900,
+          "lost": 46,
+          "loss_pct": 0.006
+        },
+        {
+          "size": 1400,
+          "generator_limited_at": 200000,
+          "achieved_pps": 158989.1
+        },
+        {
+          "size": 1400,
+          "max_zero_loss_pps": 150000
+        }
+      ]
+    },
+    "scale": {
+      "flows_per_map": 1000000,
+      "insert": {
+        "inserted": 1000000,
+        "failed": 0,
+        "elapsed_s": 2.48,
+        "ops_per_sec": 403225.2,
+        "key_size": 20,
+        "value_size": 16
+      },
+      "insert_ingress": {
+        "inserted": 1000000,
+        "failed": 0,
+        "elapsed_s": 2.484,
+        "ops_per_sec": 402655.3
+      },
+      "bytes_memlock": {
+        "egress": 112967136,
+        "ingress": 112967136,
+        "per_flow": 225.9
+      },
+      "empty_table": {
+        "req_per_sec": 598.1,
+        "p50_ms": 1.554
+      },
+      "full_table": {
+        "req_per_sec": 2659.4,
+        "p50_ms": 0.362
+      },
+      "note": "bursts after prefill are misses into a large table; the hit path at 1M flows is not reproduced"
+    }
+  },
+  "iptables": {
+    "pps": {
+      "generator_ceiling": {
+        "size": 64,
+        "target_pps": 0,
+        "sent": 546453,
+        "pps": 182150.9,
+        "received": 546453,
+        "lost": 0,
+        "loss_pct": 0,
+        "note": "generator ceiling: gVisor + one thread, unpaced"
+      },
+      "ramp": [
+        {
+          "size": 64,
+          "target_pps": 5000,
+          "sent": 24998,
+          "pps": 4998.9,
+          "received": 24998,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 10000,
+          "sent": 49998,
+          "pps": 9999.6,
+          "received": 49998,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 25000,
+          "sent": 124994,
+          "pps": 24998.7,
+          "received": 124994,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 50000,
+          "sent": 249994,
+          "pps": 49998.7,
+          "received": 249994,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 75000,
+          "sent": 374941,
+          "pps": 74988.2,
+          "received": 374941,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 100000,
+          "sent": 499990,
+          "pps": 99997.9,
+          "received": 499990,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 150000,
+          "sent": 749984,
+          "pps": 149996.6,
+          "received": 749984,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 200000,
+          "sent": 930070,
+          "pps": 186013.9,
+          "received": 929785,
+          "lost": 285,
+          "loss_pct": 0.031
+        },
+        {
+          "size": 64,
+          "target_pps": 300000,
+          "sent": 947579,
+          "pps": 189515.7,
+          "received": 947144,
+          "lost": 435,
+          "loss_pct": 0.046
+        },
+        {
+          "size": 64,
+          "generator_limited_at": 300000,
+          "achieved_pps": 189515.7
+        },
+        {
+          "size": 64,
+          "max_zero_loss_pps": 200000
+        },
+        {
+          "size": 512,
+          "target_pps": 5000,
+          "sent": 24995,
+          "pps": 4998.9,
+          "received": 24995,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 10000,
+          "sent": 49999,
+          "pps": 9998.8,
+          "received": 49999,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 25000,
+          "sent": 124988,
+          "pps": 24997.3,
+          "received": 124988,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 50000,
+          "sent": 249979,
+          "pps": 49995.8,
+          "received": 249979,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 75000,
+          "sent": 374974,
+          "pps": 74984.0,
+          "received": 374974,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 100000,
+          "sent": 499934,
+          "pps": 99977.3,
+          "received": 499934,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 150000,
+          "sent": 749946,
+          "pps": 149988.6,
+          "received": 749946,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 200000,
+          "sent": 926259,
+          "pps": 185251.7,
+          "received": 926259,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 300000,
+          "sent": 926823,
+          "pps": 185364.4,
+          "received": 926823,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "generator_limited_at": 300000,
+          "achieved_pps": 185364.4
+        },
+        {
+          "size": 512,
+          "max_zero_loss_pps": 200000
+        },
+        {
+          "size": 1400,
+          "target_pps": 5000,
+          "sent": 24997,
+          "pps": 4998.9,
+          "received": 24997,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 10000,
+          "sent": 49994,
+          "pps": 9997.8,
+          "received": 49994,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 25000,
+          "sent": 124998,
+          "pps": 24995.4,
+          "received": 124998,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 50000,
+          "sent": 249969,
+          "pps": 49993.7,
+          "received": 249969,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 75000,
+          "sent": 374965,
+          "pps": 74992.9,
+          "received": 374965,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 100000,
+          "sent": 500000,
+          "pps": 100000.0,
+          "received": 500000,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 150000,
+          "sent": 749647,
+          "pps": 149929.3,
+          "received": 749647,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 200000,
+          "sent": 864818,
+          "pps": 172963.5,
+          "received": 864818,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "generator_limited_at": 200000,
+          "achieved_pps": 172963.5
+        },
+        {
+          "size": 1400,
+          "max_zero_loss_pps": 150000
+        }
+      ]
+    },
+    "scale": {
+      "skipped": "iptables mode has no sbxd session maps"
+    }
+  }
+}

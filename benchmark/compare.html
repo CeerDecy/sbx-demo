@@ -1,0 +1,432 @@
+<!doctype html>
+<title>数据面基准对比</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #191919;
+    --ink2: #666666;
+    --line: #e7e7e7;
+    --rule: #e7e7e7;
+    --s1: #257de0;
+    --s2: #f47230;
+    --r: 8px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --ink: #efefef;
+      --ink2: #9c9c9c;
+      --line: #303030;
+      --s1: #338ced;
+      --s2: #e76624;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ink: #efefef;
+    --ink2: #9c9c9c;
+    --line: #303030;
+    --s1: #338ced;
+    --s2: #e76624;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font: 14px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding-block: 24px 40px; }
+
+  header { padding-bottom: 18px; border-bottom: 1px solid var(--rule); }
+  h1 { font-size: 21px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; text-wrap: balance; }
+  .sub { color: var(--ink2); font-size: 13px; margin: 0; }
+  .legend { display: flex; gap: 16px; margin-top: 12px; font-size: 12.5px; color: var(--ink2); flex-wrap: wrap; }
+  .key { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .sw1 { background: var(--s1); }
+  .sw2 { background: var(--s2); }
+  .dir { font-size: 10.5px; color: var(--ink2); margin-left: 3px; font-weight: 400; vertical-align: 1px; }
+  .dir-legend { display: inline-flex; gap: 14px; margin-left: auto; font-size: 11.5px; color: var(--ink2); }
+  .dir-legend span { white-space: nowrap; }
+
+  section { padding-top: 26px; }
+  h2 { font-size: 14px; margin: 0 0 2px; font-weight: 600; letter-spacing: 0.01em; }
+  .note { color: var(--ink2); font-size: 12.5px; margin: 0 0 14px; max-width: 62ch; }
+  .note b { color: var(--ink); font-weight: 600; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; }
+  .tile { background: var(--background, #fff); padding: 14px 16px; min-width: 0; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tile { background: var(--background, #0b0b0b); } }
+  :root[data-theme="dark"] .tile { background: var(--background, #0b0b0b); }
+  .tile .k { font-size: 11.5px; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.06em; }
+  .tile .v { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; }
+  .tile .v small { font-size: 12px; font-weight: 400; color: var(--ink2); letter-spacing: 0; }
+  .tile .d { font-size: 12px; color: var(--ink2); margin-top: 2px; }
+
+  .chart { width: 100%; }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .tt {
+    position: fixed; z-index: 30; pointer-events: none; opacity: 0; transform: translate(-50%, -100%);
+    background: var(--popover, #191919); color: var(--popover-foreground, #fff);
+    font-size: 12px; line-height: 1.4; padding: 6px 9px; border-radius: 6px; white-space: nowrap;
+    transition: opacity .08s;
+  }
+  .tt.on { opacity: 1; }
+
+  .cost { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 18px 26px; }
+  .cost .lab { font-size: 12px; color: var(--ink2); margin-bottom: 6px; }
+  .cost .row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 12px; }
+  .cost .row span:first-child { width: 58px; color: var(--ink2); flex: none; }
+  .cost .track { flex: 1; min-width: 0; height: 8px; background: color-mix(in srgb, var(--ink) 7%, transparent); border-radius: 4px; overflow: hidden; }
+  .cost .fill { height: 100%; border-radius: 4px; }
+  .cost .num { width: 42px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+
+  details { margin-top: 26px; border-top: 1px solid var(--rule); padding-top: 14px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--ink2); }
+  table { border-collapse: collapse; width: 100%; margin-top: 12px; font-size: 12.5px; font-variant-numeric: tabular-nums; display: block; overflow-x: auto; }
+  th, td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { color: var(--ink2); font-weight: 500; }
+
+  .caveat { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 12.5px; color: var(--ink2); }
+  .caveat ul { margin: 6px 0 0; padding-left: 18px; }
+  .caveat li { margin-bottom: 4px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>eBPF 数据面 vs iptables SNAT</h1>
+    <p class="sub">16 vCPU · kernel 6.8.0-149 · 端点在本地 veth 命名空间 · 沙箱 demo1 内的真实 gVisor 往返</p>
+    <div class="legend">
+      <span class="key"><span class="swatch sw1"></span>eBPF（sbxd + TC）</span>
+      <span class="key"><span class="swatch sw2"></span>iptables（宿主转发 + SNAT）</span>
+      <span class="dir-legend"><span>↑ 越高越好</span><span>↓ 越低越好</span></span>
+    </div>
+  </header>
+
+  <section>
+    <div class="tiles">
+      <div class="tile"><div class="k">p99.9 时延 <span class="dir" title="越低越好">↓</span></div><div class="v">3.7 <small>ms</small> <span style="color:var(--ink2);font-size:14px">/</span> 210</div><div class="d">eBPF / iptables</div></div>
+      <div class="tile"><div class="k">串行请求 <span class="dir" title="越高越好">↑</span></div><div class="v">621 <small>/s</small></div><div class="d">iptables 408/s · 5 轮中位</div></div>
+      <div class="tile"><div class="k">宿主 softirq <span class="dir" title="越低越好">↓</span></div><div class="v">22 <small>jiffy</small></div><div class="d">每 1000 次往返 · iptables 37</div></div>
+      <div class="tile"><div class="k">零丢包 pps <span class="dir" title="越高越好">↑</span></div><div class="v">≥150k</div><div class="d">64/512/1400 B · 受生成器限制</div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>时延分位（5 轮 × 2000 次往返的中位）<span class="dir" title="越低越好">↓ 越低越好</span></h2>
+    <p class="note">p50 到 p99 两条路径差距在 1 ms 以内；<b>p99.9 差了 57 倍</b>。对数轴。</p>
+    <div class="chart" id="lat"></div>
+  </section>
+
+  <section>
+    <h2>长尾稳定性：每轮 p99.9<span class="dir" title="越低越好">↓ 越低越好</span></h2>
+    <p class="note">iptables 5 轮全部落在 208–210 ms（点几乎重合）；eBPF 5 轮中 3 轮在 3–4 ms、2 轮各出现 1 次 ~208 ms。<b>停顿量级相同，频率差一个数量级</b>——它不是 SNAT 自身的按包开销。</p>
+    <div class="chart" id="tail"></div>
+  </section>
+
+  <section>
+    <h2>吞吐与连接<span class="dir" title="越高越好">↑ 越高越好</span></h2>
+    <p class="note">串行请求取 5 轮中位，竖线为最小–最大；连接速率来自单轮（每连接一次往返）。并发 1000 连接两条路径都全部建立、0 失败。</p>
+    <div class="chart" id="tput"></div>
+  </section>
+
+  <section>
+    <h2>宿主每字节成本与中断<span class="dir" title="越低越好">↓ 越低越好</span></h2>
+    <p class="note">系统级计数（含 gVisor、端点、perf 自身）。<b>吞吐成本基本持平，softirq 账单 eBPF 少 41%。</b></p>
+    <div class="cost" id="cost"></div>
+  </section>
+
+  <section>
+    <h2>零丢包转发速率<span class="dir" title="越高越好">↑ 越高越好</span></h2>
+    <p class="note">沙箱 UDP 逐档升压至接收端开始丢包。虚线是生成器（gVisor 单线程）自身上限——<b>两条路径都还没跑到丢包点</b>，150k 以上测的是发送端。</p>
+    <div class="chart" id="pps"></div>
+  </section>
+
+  <section>
+    <h2>会话表规模</h2>
+    <div class="tiles">
+      <div class="tile"><div class="k">插入速率 <span class="dir" title="越高越好">↑</span></div><div class="v">403k <small>/s</small></div><div class="d">bpf(2) 批量写，100 万条</div></div>
+      <div class="tile"><div class="k">每 flow 内存 <span class="dir" title="越低越好">↓</span></div><div class="v">226 <small>B</small></div><div class="d">出/入两张表各 ~108 MiB</div></div>
+      <div class="tile"><div class="k">空表 → 1M 条 <span class="dir" title="性能损失越小越好">↓ 损失越小越好</span></div><div class="v">−8<small>%</small></div><div class="d">697 → 641 请求/秒</div></div>
+    </div>
+    <p class="note" style="margin-top:12px">满表后测的是<b>大表未命中</b>路径；百万级命中需要百万条活流，未复现。</p>
+  </section>
+
+  <details>
+    <summary>查看完整数据表</summary>
+    <table>
+      <thead><tr><th>指标</th><th>eBPF</th><th>iptables</th></tr></thead>
+      <tbody>
+        <tr><td>p50 时延</td><td>1.57 ms</td><td>1.66 ms</td></tr>
+        <tr><td>p90 时延</td><td>1.90 ms</td><td>2.06 ms</td></tr>
+        <tr><td>p99 时延</td><td>2.16 ms</td><td>2.87 ms</td></tr>
+        <tr><td>p99.9 时延</td><td>2.84–4.19 ms</td><td>208.1–210.3 ms</td></tr>
+        <tr><td>单次最大时延</td><td>3.63–210.2 ms</td><td>210.9–211.9 ms</td></tr>
+        <tr><td>串行请求/秒</td><td>602–662</td><td>327–519</td></tr>
+        <tr><td>串行连接/秒</td><td>696</td><td>435</td></tr>
+        <tr><td>并发连接</td><td>1000 / 0 失败</td><td>1000 / 0 失败</td></tr>
+        <tr><td>cycles / 字节</td><td>3.96</td><td>3.67</td></tr>
+        <tr><td>instructions / 字节</td><td>3.45</td><td>3.25</td></tr>
+        <tr><td>cache miss / KiB</td><td>17</td><td>14</td></tr>
+        <tr><td>softirq / 1000 往返</td><td>22 jiffy</td><td>37 jiffy</td></tr>
+        <tr><td>每包 ns（from_sandbox）</td><td>3.6 µs</td><td>—</td></tr>
+        <tr><td>每包 ns（from_world）</td><td>1.9 µs</td><td>—</td></tr>
+        <tr><td>零丢包 pps 64 / 512 / 1400 B</td><td>150k / 150k / 150k</td><td>200k / 200k / 150k</td></tr>
+        <tr><td>生成器上限</td><td>163k</td><td>182k</td></tr>
+        <tr><td>会话插入</td><td>403k/s</td><td>—</td></tr>
+        <tr><td>每 flow 内存</td><td>226 B</td><td>—</td></tr>
+        <tr><td>1M 满表影响</td><td>697 → 641 /s</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </details>
+
+  <div class="caveat">
+    <strong>读这张图前要知道的</strong>
+    <ul>
+      <li>pps 一行的上限来自发送端（gVisor 单线程），不是被测数据面。</li>
+      <li>1514 字节帧测不了：沙箱协议栈对超过约 1460 字节的 IP 报文分片，数据面只翻译首片。</li>
+      <li>每包 ns 是内核 BPF 统计的上界，含计时外壳；只看程序间比例。</li>
+      <li>所有数含 gVisor 往返，代表沙箱内应用看到的结果，不是数据面裸成本。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="tt" id="tt"></div>
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var INK = 'var(--ink)', INK2 = 'var(--ink2)', LINE = 'var(--line)';
+  var C1 = 'var(--s1)', C2 = 'var(--s2)';
+
+  function mk(tag, attrs) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+  function t(x, y, s, opts) {
+    opts = opts || {};
+    var el = mk('text', {
+      x: x, y: y, fill: opts.fill || INK2,
+      'font-size': opts.size || 11.5,
+      'text-anchor': opts.anchor || 'start',
+      'dominant-baseline': opts.base || 'middle'
+    });
+    if (opts.weight) el.setAttribute('font-weight', opts.weight);
+    el.textContent = s;
+    return el;
+  }
+
+  var tip = document.getElementById('tt');
+  function hover(node, html) {
+    node.addEventListener('mouseenter', function (e) {
+      tip.innerHTML = html;
+      tip.classList.add('on');
+    });
+    node.addEventListener('mousemove', function (e) {
+      tip.style.left = e.clientX + 'px';
+      tip.style.top = (e.clientY - 10) + 'px';
+    });
+    node.addEventListener('mouseleave', function () { tip.classList.remove('on'); });
+  }
+
+  var draws = [];
+  function onResize(fn) { draws.push(fn); }
+  var raf;
+  window.addEventListener('resize', function () {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(function () { draws.forEach(function (d) { d(); }); });
+  });
+
+  /* ---------- 1. 时延分位，对数横向条 ---------- */
+  var LAT = {
+    cats: ['p50', 'p90', 'p99', 'p99.9'],
+    e: [1.57, 1.90, 2.16, 3.66],
+    i: [1.66, 2.06, 2.87, 209.93]
+  };
+  onResize(function () {
+    var host = document.getElementById('lat');
+    var w = host.clientWidth || 720;
+    var left = 52, right = 64, top = 8, bottom = 30;
+    var bh = 13, gap = 2, gGap = 20;
+    var h = top + LAT.cats.length * (bh * 2 + gap + gGap) - gGap + bottom;
+    host.innerHTML = '';
+    var svg = mk('svg', { viewBox: '0 0 ' + w + ' ' + h, role: 'img', 'aria-label': '时延分位对比，p99.9 相差 57 倍' });
+    var lo = Math.log10(1), hi = Math.log10(400);
+    var X = function (v) { return left + (Math.log10(v) - lo) / (hi - lo) * (w - left - right); };
+
+    [1, 2, 5, 10, 20, 50, 100, 200, 400].forEach(function (v) {
+      var x = X(v);
+      svg.appendChild(mk('line', { x1: x, x2: x, y1: top, y2: h - bottom, stroke: LINE, 'stroke-width': 1 }));
+      svg.appendChild(t(x, h - bottom + 12, v >= 1000 ? (v / 1000) + 's' : v + '', { anchor: 'middle' }));
+    });
+    svg.appendChild(t(left, h - 4, 'ms（对数）', { anchor: 'start', size: 10.5 }));
+
+    LAT.cats.forEach(function (c, gi) {
+      var y0 = top + gi * (bh * 2 + gap + gGap);
+      svg.appendChild(t(left - 10, y0 + bh + gap / 2, c, { anchor: 'end', fill: INK }));
+
+      [[LAT.e[gi], C1, 'eBPF', y0], [LAT.i[gi], C2, 'iptables', y0 + bh + gap]].forEach(function (row) {
+        var v = row[0], color = row[1], name = row[2], y = row[3];
+        var wBar = Math.max(2, X(v) - left);
+        var r = mk('rect', { x: left, y: y, width: wBar, height: bh, rx: 4, fill: color });
+        svg.appendChild(r);
+        hover(r, name + ' · ' + c + ' · <b>' + (v >= 10 ? v.toFixed(1) : v.toFixed(2)) + ' ms</b>');
+        svg.appendChild(t(left + wBar + 7, y + bh / 2,
+          v >= 10 ? v.toFixed(0) : v.toFixed(2), { fill: INK, size: 11 }));
+      });
+    });
+    host.appendChild(svg);
+  });
+
+  /* ---------- 2. 每轮 p99.9 散点 ---------- */
+  var TAIL = { e: [3.76, 4.19, 3.66, 2.84, 3.50], i: [208.27, 208.05, 210.29, 209.93, 210.24] };
+  onResize(function () {
+    var host = document.getElementById('tail');
+    var w = host.clientWidth || 720;
+    var left = 52, right = 24, top = 10, bottom = 30;
+    var h = 168;
+    host.innerHTML = '';
+    var svg = mk('svg', { viewBox: '0 0 ' + w + ' ' + h, role: 'img', 'aria-label': '五轮 p99.9 散点：iptables 稳定在 208 毫秒，eBPF 多数在 3 到 4 毫秒' });
+    var lo = Math.log10(1), hi = Math.log10(400);
+    var X = function (v) { return left + (Math.log10(v) - lo) / (hi - lo) * (w - left - right); };
+
+    [1, 2, 5, 10, 20, 50, 100, 200].forEach(function (v) {
+      var x = X(v);
+      svg.appendChild(mk('line', { x1: x, x2: x, y1: top, y2: h - bottom, stroke: LINE, 'stroke-width': 1 }));
+      svg.appendChild(t(x, h - bottom + 12, String(v), { anchor: 'middle' }));
+    });
+
+    [[TAIL.e, C1, 'eBPF', 52], [TAIL.i, C2, 'iptables', 104]].forEach(function (band) {
+      var vals = band[0], color = band[1], name = band[2], cy = band[3];
+      svg.appendChild(mk('line', { x1: left, x2: w - right, y1: cy, y2: cy, stroke: LINE, 'stroke-dasharray': '3 3' }));
+      svg.appendChild(t(left - 10, cy, name, { anchor: 'end', fill: INK }));
+      vals.forEach(function (v, i) {
+        var y = cy + (i - 2) * 9;
+        var c = mk('circle', { cx: X(v), cy: y, r: 5.5, fill: color, stroke: 'var(--background, #fff)', 'stroke-width': 1.5 });
+        svg.appendChild(c);
+        hover(c, name + ' · 第 ' + (i + 1) + ' 轮 · <b>' + v.toFixed(2) + ' ms</b>');
+      });
+    });
+    svg.appendChild(t(left, h - 4, 'p99.9，ms（对数）', { anchor: 'start', size: 10.5 }));
+    host.appendChild(svg);
+  });
+
+  /* ---------- 3. 吞吐 ---------- */
+  var TP = {
+    cats: ['串行请求/秒', '串行连接/秒'],
+    e: [621, 696], i: [408, 435],
+    eRange: [[602, 662], null], iRange: [[327, 519], null]
+  };
+  onResize(function () {
+    var host = document.getElementById('tput');
+    var w = host.clientWidth || 720;
+    var left = 44, right = 12, top = 16, bottom = 42;
+    var h = 230;
+    host.innerHTML = '';
+    var svg = mk('svg', { viewBox: '0 0 ' + w + ' ' + h, role: 'img', 'aria-label': '串行请求与连接速率对比' });
+    var max = 800;
+    var Y = function (v) { return top + (1 - v / max) * (h - top - bottom); };
+
+    [0, 200, 400, 600, 800].forEach(function (v) {
+      var y = Y(v);
+      svg.appendChild(mk('line', { x1: left, x2: w - right, y1: y, y2: y, stroke: LINE, 'stroke-width': 1 }));
+      svg.appendChild(t(left - 8, y, String(v), { anchor: 'end' }));
+    });
+
+    var gw = (w - left - right) / TP.cats.length;
+    var bw = Math.min(46, gw * 0.24);
+    TP.cats.forEach(function (c, gi) {
+      var cx = left + gw * gi + gw / 2;
+      [[TP.e[gi], C1, 'eBPF', cx - bw - 1, TP.eRange[gi]], [TP.i[gi], C2, 'iptables', cx + 1, TP.iRange[gi]]].forEach(function (row) {
+        var v = row[0], color = row[1], name = row[2], x = row[3], range = row[4];
+        var y = Y(v);
+        var r = mk('rect', { x: x, y: y, width: bw, height: h - bottom - y, rx: 4, fill: color });
+        svg.appendChild(r);
+        hover(r, name + ' · ' + c + ' · <b>' + v + '</b>');
+        svg.appendChild(t(x + bw / 2, y - 7, String(v), { anchor: 'middle', fill: INK, size: 11.5 }));
+        if (range) {
+          var xm = x + bw / 2;
+          svg.appendChild(mk('line', { x1: xm, x2: xm, y1: Y(range[0]), y2: Y(range[1]), stroke: INK2, 'stroke-width': 1.2 }));
+          [range[0], range[1]].forEach(function (rv) {
+            svg.appendChild(mk('line', { x1: xm - 4, x2: xm + 4, y1: Y(rv), y2: Y(rv), stroke: INK2, 'stroke-width': 1.2 }));
+          });
+        }
+      });
+      svg.appendChild(t(cx, h - bottom + 16, c, { anchor: 'middle', fill: INK }));
+    });
+    host.appendChild(svg);
+  });
+
+  /* ---------- 4. 每字节成本（HTML 条） ---------- */
+  (function () {
+    var host = document.getElementById('cost');
+    var items = [
+      { k: 'cycles / 字节', e: 3.96, i: 3.67, d: 2, dir: '↓' },
+      { k: 'instructions / 字节', e: 3.45, i: 3.25, d: 2, dir: '↓' },
+      { k: 'cache miss / KiB', e: 17, i: 14, d: 0, dir: '↓' },
+      { k: 'softirq / 1000 往返', e: 22, i: 37, d: 0, dir: '↓', unit: ' jiffy' }
+    ];
+    host.innerHTML = '';
+    items.forEach(function (it) {
+      var m = Math.max(it.e, it.i);
+      var div = document.createElement('div');
+      div.innerHTML =
+        '<div class="lab">' + it.k + ' <span class="dir" title="越低越好">' + it.dir + '</span></div>' +
+        '<div class="row"><span>eBPF</span><span class="track"><span class="fill" style="width:' + (it.e / m * 100) + '%;background:var(--s1)"></span></span><span class="num">' + it.e.toFixed(it.d) + '</span></div>' +
+        '<div class="row"><span>iptables</span><span class="track"><span class="fill" style="width:' + (it.i / m * 100) + '%;background:var(--s2)"></span></span><span class="num">' + it.i.toFixed(it.d) + '</span></div>';
+      host.appendChild(div);
+    });
+  })();
+
+  /* ---------- 5. 零丢包 pps ---------- */
+  var PPS = { cats: ['64 B', '512 B', '1400 B'], e: [150, 150, 150], i: [200, 200, 150], ceilE: 163, ceilI: 182 };
+  onResize(function () {
+    var host = document.getElementById('pps');
+    var w = host.clientWidth || 720;
+    var left = 48, right = 12, top = 16, bottom = 42;
+    var h = 220;
+    host.innerHTML = '';
+    var svg = mk('svg', { viewBox: '0 0 ' + w + ' ' + h, role: 'img', 'aria-label': '零丢包转发速率，两条路径均受生成器上限约束' });
+    var max = 220;
+    var Y = function (v) { return top + (1 - v / max) * (h - top - bottom); };
+
+    [0, 50, 100, 150, 200].forEach(function (v) {
+      var y = Y(v);
+      svg.appendChild(mk('line', { x1: left, x2: w - right, y1: y, y2: y, stroke: LINE, 'stroke-width': 1 }));
+      svg.appendChild(t(left - 8, y, v === 0 ? '0' : v + 'k', { anchor: 'end' }));
+    });
+
+    [[PPS.ceilE, C1, 'eBPF 生成器上限 163k'], [PPS.ceilI, C2, 'iptables 生成器上限 182k']].forEach(function (c) {
+      var y = Y(c[0]);
+      svg.appendChild(mk('line', { x1: left, x2: w - right, y1: y, y2: y, stroke: c[1], 'stroke-width': 1.5, 'stroke-dasharray': '5 4', opacity: 0.75 }));
+      svg.appendChild(t(w - right, y - 8, c[2], { anchor: 'end', fill: INK2, size: 10.5 }));
+    });
+
+    var gw = (w - left - right) / PPS.cats.length;
+    var bw = Math.min(46, gw * 0.24);
+    PPS.cats.forEach(function (c, gi) {
+      var cx = left + gw * gi + gw / 2;
+      [[PPS.e[gi], C1, 'eBPF', cx - bw - 1], [PPS.i[gi], C2, 'iptables', cx + 1]].forEach(function (row) {
+        var v = row[0], color = row[1], name = row[2], x = row[3];
+        var y = Y(v);
+        var r = mk('rect', { x: x, y: y, width: bw, height: h - bottom - y, rx: 4, fill: color });
+        svg.appendChild(r);
+        hover(r, name + ' · ' + c + ' · 零丢包 <b>' + v + 'k pps</b>');
+        svg.appendChild(t(x + bw / 2, y - 7, v + 'k', { anchor: 'middle', fill: INK, size: 11.5 }));
+      });
+      svg.appendChild(t(cx, h - bottom + 16, c, { anchor: 'middle', fill: INK }));
+    });
+    host.appendChild(svg);
+  });
+
+  window.addEventListener('load', function () { draws.forEach(function (d) { d(); }); });
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    draws.forEach(function (d) { d(); });
+  }
+})();
+</script>

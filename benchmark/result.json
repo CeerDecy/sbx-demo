@@ -1,0 +1,197 @@
+{
+  "benchmark": "network-performance",
+  "timestamp": "2026-12-03T09:54:11Z",
+  "remote_host": "192.168.0.109",
+  "sandbox": "demo1",
+  "egress_interface": "wlo1",
+  "host_ip": "192.168.0.114",
+  "runs": 5,
+  "ping_count": 10,
+  "conn_count": 50,
+  "ebpf": {
+    "latency": [
+      {
+        "min_ms": 2.898,
+        "avg_ms": 7.973,
+        "max_ms": 15.599,
+        "softirq_jiffies": 1
+      },
+      {
+        "min_ms": 6.224,
+        "avg_ms": 8.014,
+        "max_ms": 9.297,
+        "softirq_jiffies": 2
+      },
+      {
+        "min_ms": 5.726,
+        "avg_ms": 7.030,
+        "max_ms": 8.456,
+        "softirq_jiffies": 1
+      },
+      {
+        "min_ms": 5.748,
+        "avg_ms": 7.157,
+        "max_ms": 8.462,
+        "softirq_jiffies": 1
+      },
+      {
+        "min_ms": 6.555,
+        "avg_ms": 7.865,
+        "max_ms": 8.864,
+        "softirq_jiffies": 0
+      }
+    ],
+    "throughput": [
+      {
+        "elapsed_s": 5.062,
+        "mbps": 106.05905017779534,
+        "softirq_jiffies": 26
+      },
+      {
+        "elapsed_s": 4.616,
+        "mbps": 116.30652339688042,
+        "softirq_jiffies": 25
+      },
+      {
+        "elapsed_s": 4.626,
+        "mbps": 116.05510419368784,
+        "softirq_jiffies": 23
+      },
+      {
+        "elapsed_s": 4.633,
+        "mbps": 115.8797565292467,
+        "softirq_jiffies": 27
+      },
+      {
+        "elapsed_s": 4.641,
+        "mbps": 115.68000689506573,
+        "softirq_jiffies": 27
+      }
+    ],
+    "connection_rate": [
+      {
+        "requests": 50,
+        "elapsed_s": 0.938,
+        "req_per_sec": 53.30490405117271,
+        "softirq_jiffies": 1
+      },
+      {
+        "requests": 50,
+        "elapsed_s": 0.995,
+        "req_per_sec": 50.25125628140704,
+        "softirq_jiffies": 2
+      },
+      {
+        "requests": 50,
+        "elapsed_s": 0.913,
+        "req_per_sec": 54.76451259583789,
+        "softirq_jiffies": 2
+      },
+      {
+        "requests": 50,
+        "elapsed_s": 0.854,
+        "req_per_sec": 58.5480093676815,
+        "softirq_jiffies": 2
+      },
+      {
+        "requests": 50,
+        "elapsed_s": 0.850,
+        "req_per_sec": 58.82352941176471,
+        "softirq_jiffies": 2
+      }
+    ]
+  },
+  "iptables": {
+    "latency": [
+      {
+        "min_ms": 5.883,
+        "avg_ms": 7.340,
+        "max_ms": 9.181,
+        "softirq_jiffies": 1
+      },
+      {
+        "min_ms": 6.118,
+        "avg_ms": 7.654,
+        "max_ms": 8.660,
+        "softirq_jiffies": 1
+      },
+      {
+        "min_ms": 6.460,
+        "avg_ms": 8.259,
+        "max_ms": 10.410,
+        "softirq_jiffies": 1
+      },
+      {
+        "min_ms": 5.692,
+        "avg_ms": 8.032,
+        "max_ms": 9.350,
+        "softirq_jiffies": 1
+      },
+      {
+        "min_ms": 6.222,
+        "avg_ms": 7.894,
+        "max_ms": 9.244,
+        "softirq_jiffies": 2
+      }
+    ],
+    "throughput": [
+      {
+        "elapsed_s": 4.596,
+        "mbps": 116.81264403829417,
+        "softirq_jiffies": 26
+      },
+      {
+        "elapsed_s": 4.618,
+        "mbps": 116.25615244694673,
+        "softirq_jiffies": 27
+      },
+      {
+        "elapsed_s": 4.607,
+        "mbps": 116.53373388322117,
+        "softirq_jiffies": 25
+      },
+      {
+        "elapsed_s": 4.604,
+        "mbps": 116.60966811468289,
+        "softirq_jiffies": 26
+      },
+      {
+        "elapsed_s": 4.605,
+        "mbps": 116.58434571118349,
+        "softirq_jiffies": 26
+      }
+    ],
+    "connection_rate": [
+      {
+        "requests": 50,
+        "elapsed_s": 1.011,
+        "req_per_sec": 49.45598417408507,
+        "softirq_jiffies": 2
+      },
+      {
+        "requests": 50,
+        "elapsed_s": 0.940,
+        "req_per_sec": 53.19148936170213,
+        "softirq_jiffies": 2
+      },
+      {
+        "requests": 50,
+        "elapsed_s": 0.905,
+        "req_per_sec": 55.248618784530386,
+        "softirq_jiffies": 2
+      },
+      {
+        "requests": 50,
+        "elapsed_s": 0.866,
+        "req_per_sec": 57.736720554272516,
+        "softirq_jiffies": 1
+      },
+      {
+        "requests": 50,
+        "elapsed_s": 0.851,
+        "req_per_sec": 58.75440658049354,
+        "softirq_jiffies": 2
+      }
+    ]
+  }
+}

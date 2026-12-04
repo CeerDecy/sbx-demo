@@ -1,0 +1,43 @@
+{
+  "benchmark": "metrics-matrix",
+  "timestamp": "2026-12-04T04:24:15Z",
+  "modes": "ebpf",
+  "sections": "scale",
+  "flows": 1000000,
+  "blob_mb": 64,
+  "local_endpoint": true,
+  "client": "static C, inside the sandbox",
+  "ebpf": {
+    "scale": {
+      "flows_per_map": 1000000,
+      "insert": {
+        "inserted": 1000000,
+        "failed": 0,
+        "elapsed_s": 2.482,
+        "ops_per_sec": 402969.1,
+        "key_size": 20,
+        "value_size": 16
+      },
+      "insert_ingress": {
+        "inserted": 1000000,
+        "failed": 0,
+        "elapsed_s": 2.482,
+        "ops_per_sec": 402866.1
+      },
+      "bytes_memlock": {
+        "egress": 113059584,
+        "ingress": 113059584,
+        "per_flow": 226.1
+      },
+      "empty_table": {
+        "req_per_sec": 697.4,
+        "p50_ms": 1.505
+      },
+      "full_table": {
+        "req_per_sec": 640.8,
+        "p50_ms": 1.535
+      },
+      "note": "bursts after prefill are misses into a large table; the hit path at 1M flows is not reproduced"
+    }
+  }
+}

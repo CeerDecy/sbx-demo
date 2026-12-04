@@ -1,0 +1,26 @@
+{
+  "benchmark": "metrics-matrix",
+  "timestamp": "2026-12-04T04:14:59Z",
+  "modes": "iptables",
+  "sections": "latency",
+  "flows": 1000000,
+  "blob_mb": 64,
+  "local_endpoint": true,
+  "client": "static C, inside the sandbox",
+  "iptables": {
+    "latency": {
+      "mode": "rr",
+      "count": 1000,
+      "errors": 0,
+      "min_ms": 0.959,
+      "p50_ms": 1.708,
+      "p90_ms": 2.094,
+      "p99_ms": 2.930,
+      "p999_ms": 208.477,
+      "max_ms": 209.993,
+      "avg_ms": 2.785,
+      "wall_s": 2.785,
+      "req_per_sec": 359.0
+    }
+  }
+}

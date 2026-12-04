@@ -1,0 +1,169 @@
+{
+  "benchmark": "network-performance",
+  "timestamp": "2026-12-03T13:59:14Z",
+  "remote_host": "192.168.100.2",
+  "sandbox": "demo1",
+  "egress_interface": "wlo1",
+  "host_ip": "192.168.0.114",
+  "local_endpoint": true,
+  "blob_bytes": 536870912,
+  "runs": 5,
+  "ping_count": 10,
+  "conn_count": 300,
+  "ebpf": {
+    "latency": [
+      {
+        "error": "ping failed",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "ping failed",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "ping failed",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "ping failed",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "ping failed",
+        "softirq_jiffies": 0
+      }
+    ],
+    "throughput": [
+      {
+        "error": "transfer did not happen (listener missing?)",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "transfer did not happen (listener missing?)",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "transfer did not happen (listener missing?)",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "transfer did not happen (listener missing?)",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "transfer did not happen (listener missing?)",
+        "softirq_jiffies": 0
+      }
+    ],
+    "connection_rate": [
+      {
+        "requests": 300,
+        "elapsed_s": 0.001,
+        "req_per_sec": 300000,
+        "softirq_jiffies": 0
+      },
+      {
+        "requests": 300,
+        "elapsed_s": 0.005,
+        "req_per_sec": 60000,
+        "softirq_jiffies": 0
+      },
+      {
+        "requests": 300,
+        "elapsed_s": 0.005,
+        "req_per_sec": 60000,
+        "softirq_jiffies": 0
+      },
+      {
+        "requests": 300,
+        "elapsed_s": 0.004,
+        "req_per_sec": 75000,
+        "softirq_jiffies": 0
+      },
+      {
+        "requests": 300,
+        "elapsed_s": 0.004,
+        "req_per_sec": 75000,
+        "softirq_jiffies": 0
+      }
+    ]
+  },
+  "iptables": {
+    "latency": [
+      {
+        "error": "ping failed",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "ping failed",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "ping failed",
+        "softirq_jiffies": 1
+      },
+      {
+        "error": "ping failed",
+        "softirq_jiffies": 1
+      },
+      {
+        "error": "ping failed",
+        "softirq_jiffies": 0
+      }
+    ],
+    "throughput": [
+      {
+        "error": "transfer did not happen (listener missing?)",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "transfer did not happen (listener missing?)",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "transfer did not happen (listener missing?)",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "transfer did not happen (listener missing?)",
+        "softirq_jiffies": 0
+      },
+      {
+        "error": "transfer did not happen (listener missing?)",
+        "softirq_jiffies": 0
+      }
+    ],
+    "connection_rate": [
+      {
+        "requests": 300,
+        "elapsed_s": 0.001,
+        "req_per_sec": 300000,
+        "softirq_jiffies": 0
+      },
+      {
+        "requests": 300,
+        "elapsed_s": 0.001,
+        "req_per_sec": 300000,
+        "softirq_jiffies": 0
+      },
+      {
+        "requests": 300,
+        "elapsed_s": 0.001,
+        "req_per_sec": 300000,
+        "softirq_jiffies": 0
+      },
+      {
+        "requests": 300,
+        "elapsed_s": 0.001,
+        "req_per_sec": 300000,
+        "softirq_jiffies": 0
+      },
+      {
+        "requests": 300,
+        "elapsed_s": 0.001,
+        "req_per_sec": 300000,
+        "softirq_jiffies": 0
+      }
+    ]
+  }
+}

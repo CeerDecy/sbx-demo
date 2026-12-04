@@ -1,0 +1,701 @@
+{
+  "benchmark": "metrics-matrix",
+  "timestamp": "2026-12-04T04:06:04Z",
+  "modes": "both",
+  "sections": "micro,percost,resource,flows,latency,pps,scale",
+  "flows": 1000000,
+  "blob_mb": 64,
+  "local_endpoint": true,
+  "client": "static C, inside the sandbox",
+  "ebpf": {
+    "micro": {
+      "programs": [
+        {
+          "name": "sbxd_from_sandbox",
+          "packets": 6044,
+          "ns_per_pkt": 3641
+        },
+        {
+          "name": "sbxd_from_world",
+          "packets": 6483,
+          "ns_per_pkt": 1939
+        },
+        {
+          "name": "sbxd_arp",
+          "packets": 1,
+          "ns_per_pkt": 1696
+        },
+        {
+          "name": "sbxd_from_host",
+          "packets": 0,
+          "ns_per_pkt": null
+        }
+      ],
+      "prog_profile": {
+        "skipped": "pass --with-prog-profile"
+      }
+    },
+    "percost": {
+      "bytes": 67108864,
+      "segments_on_veth": 1374,
+      "pmu_available": true,
+      "cycles": 265564149,
+      "instructions": 231711727,
+      "cache_misses": 1104811,
+      "task_clock_ms": null,
+      "cycles_per_byte": 3.957,
+      "instr_per_byte": 3.453,
+      "cycles_per_kib": 4052,
+      "cache_miss_per_kib": 17,
+      "note": "counted system-wide on the host; veth segments are TSO-sized, hence per-byte"
+    },
+    "pps": {
+      "generator_ceiling": {
+        "size": 64,
+        "target_pps": 0,
+        "sent": 492289,
+        "pps": 164096.1,
+        "received": 492289,
+        "lost": 0,
+        "loss_pct": 0,
+        "note": "generator ceiling: gVisor + one thread, unpaced"
+      },
+      "ramp": [
+        {
+          "size": 64,
+          "target_pps": 5000,
+          "sent": 24998,
+          "pps": 4999.5,
+          "received": 24998,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 10000,
+          "sent": 49996,
+          "pps": 9999.2,
+          "received": 49996,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 25000,
+          "sent": 124981,
+          "pps": 24996.1,
+          "received": 124981,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 50000,
+          "sent": 249978,
+          "pps": 49992.5,
+          "received": 249978,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 200000,
+          "sent": 826995,
+          "pps": 165399.0,
+          "received": 826995,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "max_zero_loss_pps": 200000
+        },
+        {
+          "size": 512,
+          "target_pps": 5000,
+          "sent": 25000,
+          "pps": 4999.3,
+          "received": 25000,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 10000,
+          "sent": 50000,
+          "pps": 9999.9,
+          "received": 50000,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 25000,
+          "sent": 124907,
+          "pps": 24981.4,
+          "received": 124907,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 50000,
+          "sent": 249878,
+          "pps": 49975.5,
+          "received": 249878,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 200000,
+          "sent": 798311,
+          "pps": 159662.1,
+          "received": 798193,
+          "lost": 118,
+          "loss_pct": 0.015
+        },
+        {
+          "size": 512,
+          "max_zero_loss_pps": 200000
+        },
+        {
+          "size": 1400,
+          "target_pps": 5000,
+          "sent": 24996,
+          "pps": 4999.2,
+          "received": 24996,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 10000,
+          "sent": 49993,
+          "pps": 9997.6,
+          "received": 49993,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 25000,
+          "sent": 124989,
+          "pps": 24997.7,
+          "received": 124989,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 50000,
+          "sent": 249955,
+          "pps": 49991.0,
+          "received": 249955,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 200000,
+          "sent": 819658,
+          "pps": 163931.6,
+          "received": 819658,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "max_zero_loss_pps": 200000
+        }
+      ]
+    },
+    "flows": {
+      "serial_conn_per_sec": 696.1,
+      "round_trip": {
+        "count": 1000,
+        "errors": 0,
+        "min_ms": 0.245,
+        "p50_ms": 1.516,
+        "p90_ms": 1.780,
+        "p99_ms": 2.030,
+        "p999_ms": 3.409,
+        "max_ms": 3.566,
+        "avg_ms": 1.436,
+        "wall_s": 1.437
+      },
+      "simultaneous": [
+        {
+          "mode": "conc",
+          "requested": 100,
+          "opened": 100,
+          "failed": 0,
+          "open_s": 0.037,
+          "hold_s": 2.000
+        },
+        {
+          "mode": "conc",
+          "requested": 500,
+          "opened": 500,
+          "failed": 0,
+          "open_s": 0.062,
+          "hold_s": 2.000
+        },
+        {
+          "mode": "conc",
+          "requested": 1000,
+          "opened": 1000,
+          "failed": 0,
+          "open_s": 0.115,
+          "hold_s": 2.000
+        }
+      ],
+      "note": "serial rate includes connect+close; the SNAT port space is 30000..60000"
+    },
+    "latency": {
+      "mode": "rr",
+      "count": 1000,
+      "errors": 0,
+      "min_ms": 1.254,
+      "p50_ms": 1.575,
+      "p90_ms": 1.903,
+      "p99_ms": 2.160,
+      "p999_ms": 5.632,
+      "max_ms": 208.075,
+      "avg_ms": 1.826,
+      "wall_s": 1.827,
+      "req_per_sec": 547.4
+    },
+    "scale": {
+      "flows_per_map": 1000000,
+      "insert": {
+        "inserted": 1000000,
+        "failed": 0,
+        "elapsed_s": 2.505,
+        "ops_per_sec": 399266.5,
+        "key_size": 20,
+        "value_size": 16
+      },
+      "insert_ingress": {
+        "inserted": 1000000,
+        "failed": 0,
+        "elapsed_s": 2.459,
+        "ops_per_sec": 406719.6
+      },
+      "bytes_memlock": {
+        "egress": 49699488,
+        "ingress": 113119680,
+        "per_flow": 162.8
+      },
+      "empty_table": {
+        "req_per_sec": 667.3,
+        "p50_ms": 1.569
+      },
+      "full_table": {
+        "req_per_sec": 676.6,
+        "p50_ms": 1.544
+      },
+      "note": "bursts after prefill are misses into a large table; the hit path at 1M flows is not reproduced"
+    },
+    "resource": {
+      "softnet": {
+        "processed": 25302,
+        "dropped": 0,
+        "time_squeeze": 0
+      },
+      "psi_cpu_some_avg10": {
+        "before": 0.06,
+        "after": 0.05
+      },
+      "per_cpu_softirq_jiffies": [
+        {
+          "cpu": "cpu0",
+          "softirq": 3
+        },
+        {
+          "cpu": "cpu2",
+          "softirq": 1
+        },
+        {
+          "cpu": "cpu3",
+          "softirq": 1
+        },
+        {
+          "cpu": "cpu4",
+          "softirq": 1
+        },
+        {
+          "cpu": "cpu6",
+          "softirq": 2
+        },
+        {
+          "cpu": "cpu7",
+          "softirq": 2
+        },
+        {
+          "cpu": "cpu8",
+          "softirq": 2
+        },
+        {
+          "cpu": "cpu9",
+          "softirq": 1
+        },
+        {
+          "cpu": "cpu10",
+          "softirq": 1
+        },
+        {
+          "cpu": "cpu12",
+          "softirq": 3
+        },
+        {
+          "cpu": "cpu13",
+          "softirq": 2
+        },
+        {
+          "cpu": "cpu14",
+          "softirq": 2
+        },
+        {
+          "cpu": "cpu15",
+          "softirq": 1
+        }
+      ]
+    }
+  },
+  "iptables": {
+    "micro": {
+      "programs": [],
+      "prog_profile": {
+        "skipped": "pass --with-prog-profile"
+      }
+    },
+    "percost": {
+      "bytes": 67108864,
+      "segments_on_veth": 1409,
+      "pmu_available": true,
+      "cycles": 246512829,
+      "instructions": 217735282,
+      "cache_misses": 942372,
+      "task_clock_ms": null,
+      "cycles_per_byte": 3.673,
+      "instr_per_byte": 3.245,
+      "cycles_per_kib": 3761,
+      "cache_miss_per_kib": 14,
+      "note": "counted system-wide on the host; veth segments are TSO-sized, hence per-byte"
+    },
+    "pps": {
+      "generator_ceiling": {
+        "size": 64,
+        "target_pps": 0,
+        "sent": 552965,
+        "pps": 184321.4,
+        "received": 552965,
+        "lost": 0,
+        "loss_pct": 0,
+        "note": "generator ceiling: gVisor + one thread, unpaced"
+      },
+      "ramp": [
+        {
+          "size": 64,
+          "target_pps": 5000,
+          "sent": 24998,
+          "pps": 4999.0,
+          "received": 24998,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 10000,
+          "sent": 49997,
+          "pps": 9999.0,
+          "received": 49997,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 25000,
+          "sent": 124955,
+          "pps": 24990.9,
+          "received": 124955,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 50000,
+          "sent": 249986,
+          "pps": 49997.2,
+          "received": 249986,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "target_pps": 200000,
+          "sent": 936289,
+          "pps": 187257.6,
+          "received": 936289,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 64,
+          "max_zero_loss_pps": 200000
+        },
+        {
+          "size": 512,
+          "target_pps": 5000,
+          "sent": 24998,
+          "pps": 4999.6,
+          "received": 24998,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 10000,
+          "sent": 49999,
+          "pps": 9999.1,
+          "received": 49999,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 25000,
+          "sent": 124978,
+          "pps": 24995.5,
+          "received": 124978,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 50000,
+          "sent": 249975,
+          "pps": 49994.9,
+          "received": 249975,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "target_pps": 200000,
+          "sent": 944774,
+          "pps": 188954.7,
+          "received": 944774,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 512,
+          "max_zero_loss_pps": 200000
+        },
+        {
+          "size": 1400,
+          "target_pps": 5000,
+          "sent": 24999,
+          "pps": 4999.3,
+          "received": 24999,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 10000,
+          "sent": 49995,
+          "pps": 9997.8,
+          "received": 49995,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 25000,
+          "sent": 124997,
+          "pps": 24999.4,
+          "received": 124997,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 50000,
+          "sent": 249965,
+          "pps": 49992.9,
+          "received": 249965,
+          "lost": 0,
+          "loss_pct": 0
+        },
+        {
+          "size": 1400,
+          "target_pps": 200000,
+          "sent": 867187,
+          "pps": 173437.2,
+          "received": 867168,
+          "lost": 19,
+          "loss_pct": 0.002
+        },
+        {
+          "size": 1400,
+          "max_zero_loss_pps": 200000
+        }
+      ]
+    },
+    "flows": {
+      "serial_conn_per_sec": 434.9,
+      "round_trip": {
+        "count": 1000,
+        "errors": 0,
+        "min_ms": 1.050,
+        "p50_ms": 1.653,
+        "p90_ms": 1.935,
+        "p99_ms": 2.379,
+        "p999_ms": 209.344,
+        "max_ms": 211.013,
+        "avg_ms": 2.299,
+        "wall_s": 2.299
+      },
+      "simultaneous": [
+        {
+          "mode": "conc",
+          "requested": 100,
+          "opened": 100,
+          "failed": 0,
+          "open_s": 0.034,
+          "hold_s": 2.000
+        },
+        {
+          "mode": "conc",
+          "requested": 500,
+          "opened": 500,
+          "failed": 0,
+          "open_s": 0.087,
+          "hold_s": 2.000
+        },
+        {
+          "mode": "conc",
+          "requested": 1000,
+          "opened": 1000,
+          "failed": 0,
+          "open_s": 0.134,
+          "hold_s": 2.000
+        }
+      ],
+      "note": "serial rate includes connect+close; the SNAT port space is 30000..60000"
+    },
+    "latency": {
+      "mode": "rr",
+      "count": 1000,
+      "errors": 0,
+      "min_ms": 0.817,
+      "p50_ms": 1.681,
+      "p90_ms": 1.941,
+      "p99_ms": 2.561,
+      "p999_ms": 209.129,
+      "max_ms": 210.172,
+      "avg_ms": 2.526,
+      "wall_s": 2.526,
+      "req_per_sec": 395.9
+    },
+    "scale": {
+      "flows_per_map": 1000000,
+      "insert": {
+        "error": "fill EGRESS_SESSION failed"
+      },
+      "insert_ingress": {
+        "error": "fill INGRESS_SESSION failed"
+      },
+      "bytes_memlock": {
+        "egress": 0,
+        "ingress": 0,
+        "per_flow": 0
+      },
+      "empty_table": {
+        "req_per_sec": 330.8,
+        "p50_ms": 1.721
+      },
+      "full_table": {
+        "req_per_sec": 519.6,
+        "p50_ms": 1.647
+      },
+      "note": "bursts after prefill are misses into a large table; the hit path at 1M flows is not reproduced"
+    },
+    "resource": {
+      "softnet": {
+        "processed": 25767,
+        "dropped": 0,
+        "time_squeeze": 0
+      },
+      "psi_cpu_some_avg10": {
+        "before": 0,
+        "after": 0
+      },
+      "per_cpu_softirq_jiffies": [
+        {
+          "cpu": "cpu0",
+          "softirq": 1
+        },
+        {
+          "cpu": "cpu1",
+          "softirq": 1
+        },
+        {
+          "cpu": "cpu2",
+          "softirq": 2
+        },
+        {
+          "cpu": "cpu4",
+          "softirq": 3
+        },
+        {
+          "cpu": "cpu5",
+          "softirq": 2
+        },
+        {
+          "cpu": "cpu6",
+          "softirq": 2
+        },
+        {
+          "cpu": "cpu7",
+          "softirq": 2
+        },
+        {
+          "cpu": "cpu8",
+          "softirq": 2
+        },
+        {
+          "cpu": "cpu9",
+          "softirq": 2
+        },
+        {
+          "cpu": "cpu10",
+          "softirq": 3
+        },
+        {
+          "cpu": "cpu11",
+          "softirq": 3
+        },
+        {
+          "cpu": "cpu12",
+          "softirq": 5
+        },
+        {
+          "cpu": "cpu13",
+          "softirq": 3
+        },
+        {
+          "cpu": "cpu14",
+          "softirq": 3
+        },
+        {
+          "cpu": "cpu15",
+          "softirq": 3
+        }
+      ]
+    }
+  }
+}

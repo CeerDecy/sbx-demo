@@ -1,0 +1,42 @@
+{
+  "benchmark": "metrics-matrix",
+  "timestamp": "2026-12-04T05:02:01Z",
+  "modes": "both",
+  "sections": "latency",
+  "flows": 1000000,
+  "blob_mb": 64,
+  "local_endpoint": true,
+  "client": "static C, inside the sandbox",
+  "ebpf": {
+    "latency": {
+      "mode": "rr",
+      "count": 2000,
+      "errors": 0,
+      "min_ms": 0.281,
+      "p50_ms": 1.519,
+      "p90_ms": 1.827,
+      "p99_ms": 2.218,
+      "p999_ms": 3.661,
+      "max_ms": 207.099,
+      "avg_ms": 1.661,
+      "wall_s": 3.322,
+      "req_per_sec": 602.0
+    }
+  },
+  "iptables": {
+    "latency": {
+      "mode": "rr",
+      "count": 2000,
+      "errors": 0,
+      "min_ms": 0.293,
+      "p50_ms": 1.614,
+      "p90_ms": 1.976,
+      "p99_ms": 2.538,
+      "p999_ms": 210.290,
+      "max_ms": 210.890,
+      "avg_ms": 1.927,
+      "wall_s": 3.855,
+      "req_per_sec": 518.8
+    }
+  }
+}
