@@ -6,26 +6,33 @@
 //! first port while the object loads, before anything is attached; the
 //! datapath advances `current_port` as it hands ports out.
 //!
-//! Note: once the datapath assigns ports, every read and write of this entry
-//! is shared mutable state and must happen inside a `bpf_spin_lock` on the map
-//! value. The lock field is not part of the entry yet — it goes in as the
-//! first field when port assignment lands. The loader's initial write needs no
+//! Handing out a port is a read-modify-write on state every CPU shares, so it
+//! happens under the `bpf_spin_lock` in the map value. The kernel only finds
+//! that lock if the map is created with BTF describing the value, which is why
+//! this map is declared with `#[btf_map]` and the object is linked with
+//! `--btf`; a plain map definition would leave the lock invisible and the
+//! verifier would reject the program. The daemon's initial write needs no
 //! lock: it happens before any program is attached.
 
-use aya_ebpf::{macros::map, maps::Array};
+use aya_ebpf::{bindings::bpf_spin_lock, btf_maps::Array, macros::btf_map};
 use core::mem::size_of;
 
 /// One source-NAT entry: the address frames leave with and the next port to
 /// assign.
 #[repr(C)]
 pub struct SnatEntry {
+    /// Serialises `current_port` across CPUs; the kernel requires it to be
+    /// part of the value, never a pointer.
+    pub lock: bpf_spin_lock,
     /// IPv4 address of the host's egress interface.
     pub ip: [u8; 4],
     /// Next source port to assign, in host byte order.
     pub current_port: u16,
+    /// Tail padding, so the value keeps the lock's 4-byte alignment.
+    pub _pad: u16,
 }
 
-const _: () = assert!(size_of::<SnatEntry>() == 6);
+const _: () = assert!(size_of::<SnatEntry>() == 12);
 
 /// First source port handed out; the counter wraps at [`SNAT_PORT_END`].
 pub const SNAT_PORT_FIRST: u16 = 30_000;
@@ -34,5 +41,5 @@ pub const SNAT_PORT_END: u16 = 60_000;
 
 /// A single entry is all there is: one egress interface, one address, and one
 /// port counter shared by every sandbox.
-#[map]
-pub static SNAT_IPLIST: Array<SnatEntry> = Array::with_max_entries(1, 0);
+#[btf_map]
+pub static SNAT_IPLIST: Array<SnatEntry, 1> = Array::new();

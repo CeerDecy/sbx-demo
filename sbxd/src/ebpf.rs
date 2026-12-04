@@ -151,8 +151,10 @@ impl Datapath {
             .try_into()
             .map_err(|e| anyhow!("open {SNAT_IPLIST_MAP}: {e}"))?;
         let seed = SnatEntry {
+            lock: 0,
             ip: egress.source.octets(),
             current_port: SNAT_FIRST_PORT,
+            _pad: 0,
         };
         snat.set(0, &seed, 0)
             .map_err(|e| anyhow!("write {SNAT_IPLIST_MAP}: {e}"))?;
@@ -375,15 +377,19 @@ const _: () = assert!(size_of::<FrameEvent>() == 48);
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 struct SnatEntry {
+    /// `bpf_spin_lock` guarding `current_port`. The kernel keeps this field
+    /// out of userspace copies, so it is written as zero and never read back.
+    lock: u32,
     ip: [u8; 4],
     current_port: u16,
+    _pad: u16,
 }
 
 // SAFETY: both fields are integers with no padding; every bit pattern is a
 // valid value.
 unsafe impl Pod for SnatEntry {}
 
-const _: () = assert!(size_of::<SnatEntry>() == 6);
+const _: () = assert!(size_of::<SnatEntry>() == 12);
 
 /// Mirror of `SandboxMeta` in `sbxd-ebpf/src/sandbox.rs`.
 #[repr(C)]

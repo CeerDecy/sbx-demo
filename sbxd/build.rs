@@ -42,6 +42,14 @@ fn main() {
         // toolchain it was invoked with; the nested build must not inherit
         // them or `-Z build-std` looks for rust-src in the wrong toolchain.
         .env("RUSTUP_TOOLCHAIN", "nightly")
+        // BTF describes the map values to the kernel; without it the verifier
+        // cannot see the `bpf_spin_lock` field of `SnatEntry` and rejects the
+        // program. bpf-linker derives BTF from the DWARF debug info, so both
+        // flags are needed. The outer cargo exports its own (empty) flags in
+        // `CARGO_ENCODED_RUSTFLAGS`, which wins over `RUSTFLAGS`, so it has to
+        // go.
+        .env("RUSTFLAGS", "-C debuginfo=2 -C link-arg=--btf")
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .env_remove("RUSTC")
         .env_remove("RUSTDOC")
         .env_remove("RUSTC_WRAPPER")

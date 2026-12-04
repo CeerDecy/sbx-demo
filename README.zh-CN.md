@@ -144,10 +144,11 @@ eBPF 目标单独构建：
 
 ```bash
 cd sbxd-ebpf
-cargo build --release --target bpfel-unknown-none -Z build-std=core
+RUSTFLAGS="-C debuginfo=2 -C link-arg=--btf" \
+  cargo build --release --target bpfel-unknown-none -Z build-std=core
 ```
 
-`sbxd/build.rs` 负责在编译 daemon 时把 eBPF 对象一起编出来。
+这两个 flag 让编译产物带上 BTF，内核才能看到 map value 里的 `bpf_spin_lock`。`sbxd/build.rs` 在把对象编进 daemon 的那次构建里已经传了它们。
 
 ## 运行
 

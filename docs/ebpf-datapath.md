@@ -102,14 +102,16 @@ statics before the programs are verified:
 
 The source port counter and egress address live in a map instead, because the
 counter has to change at runtime: `SNAT_IPLIST` is an `Array` of one
-`SnatEntry { ip: [u8; 4], current_port: u16 }`, seeded by userspace with the
-egress address and port `30000`.
+`SnatEntry { lock, ip: [u8; 4], current_port: u16 }`, seeded by userspace with
+the egress address and port `30000`. The counter is read-modify-written by
+every CPU, so it sits behind a `bpf_spin_lock` in the value; the map is
+declared as a BTF map so that the kernel can see that field.
 
 ## 4. Maps
 
 | Map | Type | Key | Value | Ceiling |
 | --- | --- | --- | --- | --- |
-| `SNAT_IPLIST` | `Array` | `u32` (only 0) | `SnatEntry`, 6 bytes | 1 |
+| `SNAT_IPLIST` | `Array` (BTF) | `u32` (only 0) | `SnatEntry`, 12 bytes | 1 |
 | `INGRESS_SESSION` | `HashMap`, `BPF_F_NO_PREALLOC` | `SessionKey`, 14 bytes | `IngressSessionValue`, 24 bytes | 1 048 576 |
 | `EGRESS_SESSION` | `HashMap`, `BPF_F_NO_PREALLOC` | `EgressSessionKey`, 20 bytes | `EgressSessionValue`, 16 bytes | 1 048 576 |
 | `IP_TO_IFINDEX` | `HashMap`, `BPF_F_NO_PREALLOC` | `[u8; 4]` | `u32` | 65 536 |
@@ -190,9 +192,9 @@ passed on untouched.
 3. Build the `EgressSessionKey` and look up `EGRESS_SESSION`.
    - Miss and TCP without SYN → **drop**. A segment that belongs to no session
      and opens none is stray and must not mint one.
-   - Miss otherwise → take the next port from `SNAT_IPLIST` (wrap:
-     `(p + 1) % 30000 + 30000`), insert `EgressSessionValue { access_time,
-     snat_port, state = initial_state(proto) }`.
+   - Miss otherwise → take the next port from `SNAT_IPLIST` under the value's
+     `bpf_spin_lock` (wrap: `(p + 1) % 30000 + 30000`), insert
+     `EgressSessionValue { access_time, snat_port, state = initial_state(proto) }`.
    - Hit → reuse the recorded `snat_port`.
 4. Rewrite the link header: source = `EGRESS_MAC`, destination = `NEXT_HOP_MAC`.
 5. Rewrite the IP source to the egress address and recompute the IPv4 header
@@ -432,9 +434,9 @@ its MAC.
 - TTL is not decremented; the host's routing does not see these frames.
 - No IPv6, no IP options (the parser requires `ip[0] == 0x45`), no fragments —
   a fragmented flow beyond the first fragment will not match.
-- The `SNAT_IPLIST` read-modify-write is not atomic. `bpf_spin_lock` on a map
-  value needs BTF describing the value, and the object carries none; until
-  that lands, two CPUs can hand out the same port.
+- The object must be linked with BTF (`-C debuginfo=2 -C link-arg=--btf`,
+  which `sbxd/build.rs` does). Without it the kernel cannot see the
+  `bpf_spin_lock` in `SNAT_IPLIST` and the verifier rejects the program.
 - One egress interface per daemon; `EGRESS_IFINDEX` and both MACs are baked in.
 - The sandbox is assumed to be the client: connections are only translated
   when the sandbox opens them, which is also what the TCP state machine

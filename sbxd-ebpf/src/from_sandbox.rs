@@ -44,7 +44,7 @@ use aya_ebpf::{
     programs::TcContext,
     EbpfContext,
 };
-use aya_ebpf_bindings::helpers::{bpf_ktime_get_ns, bpf_redirect};
+use aya_ebpf_bindings::helpers::{bpf_ktime_get_ns, bpf_redirect, bpf_spin_lock, bpf_spin_unlock};
 use core::mem::size_of;
 
 /// Length of an Ethernet ARP message for IPv4 over Ethernet (RFC 826).
@@ -412,11 +412,12 @@ fn translate(ctx: &TcContext) -> Verdict {
 
 /// Takes the next source port from the shared counter.
 fn allocate_port() -> Option<u16> {
-    // NOTE: this read-modify-write is not atomic. `bpf_spin_lock` on a map
-    // value needs BTF describing the value, which this object does not carry;
-    // until that lands, two CPUs can hand out the same port.
     // SAFETY: index 0 exists for the life of the map.
     let snat = unsafe { &mut *SNAT_IPLIST.get_ptr_mut(0)? };
+    // SAFETY: `lock` is the `bpf_spin_lock` field of a map value, the pointer
+    // stays valid for the rest of the program, and every write of
+    // `current_port` happens between this pair.
+    unsafe { bpf_spin_lock(&mut snat.lock) };
     let current = snat.current_port;
     let port = if current + 1 >= SNAT_PORT_END {
         SNAT_PORT_FIRST
@@ -424,6 +425,8 @@ fn allocate_port() -> Option<u16> {
         current + 1
     };
     snat.current_port = port;
+    // SAFETY: as above; the lock is held by this program.
+    unsafe { bpf_spin_unlock(&mut snat.lock) };
     Some(port)
 }
 

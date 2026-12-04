@@ -80,13 +80,13 @@ daemon 在程序被校验之前解析一次、以 aya `Global<T>` 静态变量�
 | `GATEWAY_IFINDEX` | `if_nametoindex("sbx0")` | 沙箱回宿主机的帧注入的设备 |
 | `HOST_IP` | 沙箱网段的第一个主机地址（`10.88.0.1`） | 宿主机访问沙箱时的源地址 |
 
-源端口计数器和出口地址放在 map 里而不是常量里，因为计数器必须运行期变化：`SNAT_IPLIST` 是一个长度为 1 的 `Array<SnatEntry { ip: [u8; 4], current_port: u16 }>`，由用户态在加载时写入出口地址和端口 `30000`。
+源端口计数器和出口地址放在 map 里而不是常量里，因为计数器必须运行期变化：`SNAT_IPLIST` 是一个长度为 1 的 `Array<SnatEntry { lock, ip: [u8; 4], current_port: u16 }>`，由用户态在加载时写入出口地址和端口 `30000`。计数器会被每个 CPU 读-改-写，所以放在 value 里的 `bpf_spin_lock` 后面；map 以 BTF map 声明，内核才能看到这个字段。
 
 ## 4. Map
 
 | Map | 类型 | Key | Value | 上限 |
 | --- | --- | --- | --- | --- |
-| `SNAT_IPLIST` | `Array` | `u32`（只有 0） | `SnatEntry`，6 字节 | 1 |
+| `SNAT_IPLIST` | `Array`（BTF） | `u32`（只有 0） | `SnatEntry`，12 字节 | 1 |
 | `INGRESS_SESSION` | `HashMap`，`BPF_F_NO_PREALLOC` | `SessionKey`，14 字节 | `IngressSessionValue`，24 字节 | 1 048 576 |
 | `EGRESS_SESSION` | `HashMap`，`BPF_F_NO_PREALLOC` | `EgressSessionKey`，20 字节 | `EgressSessionValue`，16 字节 | 1 048 576 |
 | `IP_TO_IFINDEX` | `HashMap`，`BPF_F_NO_PREALLOC` | `[u8; 4]` | `u32` | 65 536 |
@@ -144,7 +144,7 @@ IFINDEX_TO_META   key: 5e 00 00 00   value: 0a 58 00 02
 2. 从 `SNAT_IPLIST[0].ip` 读取出口地址。
 3. 构造 `EgressSessionKey`，查 `EGRESS_SESSION`：
    - 未命中且是**没有 SYN 的 TCP 段** → **丢弃**。既不属于任何会话、又不打开新会话的段是游离报文，不能让它凭空建会话。
-   - 未命中 → 从 `SNAT_IPLIST` 取下一个端口（回绕：`(p + 1) % 30000 + 30000`），插入 `EgressSessionValue { access_time, snat_port, state = initial_state(proto) }`。
+   - 未命中 → 在 value 的 `bpf_spin_lock` 保护下从 `SNAT_IPLIST` 取下一个端口（回绕：`(p + 1) % 30000 + 30000`），插入 `EgressSessionValue { access_time, snat_port, state = initial_state(proto) }`。
    - 命中 → 复用记录的 `snat_port`。
 4. 改写链路头：源 = `EGRESS_MAC`，目的 = `NEXT_HOP_MAC`。
 5. 源 IP 改为出口地址并重算 IPv4 头校验和；对地址和端口增量修正传输层校验和；把 SNAT 端口（或 ICMP identifier）写到 `flow.src_field()`。
@@ -298,7 +298,7 @@ veth 本身没有地址，也不需要：内核从不路由到它。
 - ICMP 差错报文不翻译（见 §8）。
 - 不递减 TTL；宿主路由看不到这些帧。
 - 不支持 IPv6、IP 选项（解析器要求 `ip[0] == 0x45`）和分片——首片之后的分片报文匹配不到会话。
-- `SNAT_IPLIST` 的读-改-写不是原子的。map value 上的 `bpf_spin_lock` 需要描述该 value 的 BTF，而当前编译产物没有 BTF；在补上之前，两个 CPU 可能发出同一个端口。
+- 编译产物必须带 BTF（`-C debuginfo=2 -C link-arg=--btf`，`sbxd/build.rs` 已经这么做）。否则内核看不到 `SNAT_IPLIST` 里的 `bpf_spin_lock`，验证器会拒绝程序。
 - 每个 daemon 只支持一个出口网卡；`EGRESS_IFINDEX` 和两个 MAC 都是烧录常量。
 - 假定沙箱是客户端：只有沙箱主动发起的连接会被翻译，TCP 状态机也基于这个假设。
 - 宿主机 ↔ 沙箱（§10）只支持宿主机发起的 TCP 和 ICMP；UDP 不通，沙箱不能主动连宿主机。

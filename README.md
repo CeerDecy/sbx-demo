@@ -161,8 +161,13 @@ The eBPF target builds separately:
 
 ```bash
 cd sbxd-ebpf
-cargo build --release --target bpfel-unknown-none -Z build-std=core
+RUSTFLAGS="-C debuginfo=2 -C link-arg=--btf" \
+  cargo build --release --target bpfel-unknown-none -Z build-std=core
 ```
+
+The flags make the object carry BTF, which the kernel needs to see the
+`bpf_spin_lock` inside a map value. `sbxd/build.rs` passes them for the build
+that embeds the object in the daemon.
 
 `sbxd/build.rs` compiles the eBPF object as part of the daemon build.
 
